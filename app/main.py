@@ -203,7 +203,7 @@ def serve_frontend():
     return FileResponse(str(index_path))
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
