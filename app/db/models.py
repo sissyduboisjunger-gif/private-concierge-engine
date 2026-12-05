@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, JSON, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -19,7 +19,7 @@ class LeadModel(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     preset_id: Mapped[str] = mapped_column(String(40), default="aurelia_clinic")
-    full_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    full_name: Mapped[str | None] = mapped_column(String(180), nullable=True)
     channel_source: Mapped[str] = mapped_column(String(50), default="instagram_simulated")
     pipeline_stage: Mapped[str] = mapped_column(String(40), default="new_inquiry")
     qualification_status: Mapped[str] = mapped_column(String(40), default="Needs more information")
@@ -64,3 +64,15 @@ class ConsultationRequestModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     lead: Mapped["LeadModel"] = relationship(back_populates="consultations")
+
+
+class InvitationCodeModel(Base):
+    __tablename__ = "invitation_codes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    code: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    preset_id: Mapped[str] = mapped_column(String(40), index=True)
+    referrer_name: Mapped[str] = mapped_column(String(120))
+    uses_count: Mapped[int] = mapped_column(Integer, default=0)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

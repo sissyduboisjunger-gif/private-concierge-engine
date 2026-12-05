@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { animate, AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
+  ArrowRight,
+  Award,
   CalendarCheck,
   CheckCircle2,
   Clock,
@@ -9,12 +11,13 @@ import {
   Copy,
   Filter,
   LayoutDashboard,
+  Lock,
   MessageSquare,
+  Plus,
   RotateCcw,
   Search,
   Send,
   ShieldCheck,
-  SlidersHorizontal,
   TrendingUp,
   X,
   XCircle,
@@ -46,6 +49,14 @@ const fmtMoney = (val) =>
   val === null || val === undefined
     ? "Pending"
     : `$${Number(val).toLocaleString("en-US")}`;
+
+const parseReferral = (fullName = "") => {
+  const match = fullName.match(/\[REF:\s*([^\]]+)\]/i);
+  const rawRef = match ? match[1].trim() : null;
+  const cleanName = fullName.replace(/\s*\[REF:[^\]]+\]/gi, "").trim();
+  const [code, referrer] = rawRef ? rawRef.split("·").map((s) => s.trim()) : [null, null];
+  return { cleanName, code, referrer };
+};
 
 const get3DCardStyle = (isDark, accentHex, topWidth = 3) => ({
   borderTop: `${topWidth}px solid ${accentHex}`,
@@ -241,6 +252,14 @@ export default function App() {
   const [splitView, setSplitView] = useState(false);
   const [showIntro, setShowIntro] = useState(true);
 
+  const [clientReady, setClientReady] = useState(false);
+  const [prospectName, setProspectName] = useState("");
+  const [prospectPhone, setProspectPhone] = useState("");
+  const [prospectEmail, setProspectEmail] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  const [verifiedInvite, setVerifiedInvite] = useState(null);
+  const [validatingInvite, setValidatingInvite] = useState(false);
+
   const [leadId, setLeadId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -249,13 +268,12 @@ export default function App() {
   const [liveExtraction, setLiveExtraction] = useState(null);
   const [liveCriteria, setLiveCriteria] = useState(null);
   const [liveLatency, setLiveLatency] = useState(null);
-  const [igHandle, setIgHandle] = useState("@ig_demo_user");
-  const [prospectName, setProspectName] = useState("");
-  const [showDemoOptions, setShowDemoOptions] = useState(false);
   const [bookedSlot, setBookedSlot] = useState(null);
 
   const [analytics, setAnalytics] = useState(null);
   const [leads, setLeads] = useState([]);
+  const [invites, setInvites] = useState([]);
+  const [newReferrer, setNewReferrer] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [drawerLead, setDrawerLead] = useState(null);
   const [toast, setToast] = useState(null);
@@ -278,75 +296,114 @@ export default function App() {
   useEffect(() => {
     fetch(`${API}/api/v1/presets`)
       .then((r) => r.json())
-      .then((data) => {
-        setPresets(data);
-        setMessages([
-          {
-            role: "assistant",
-            brand: data[0]?.brand_name || "AURELIA",
-            content: "Welcome. How may we assist you with your inquiry today?",
-          },
-        ]);
-      })
-      .catch(() => notify("Start FastAPI on port 8000 to connect live AI."));
+      .then((data) => setPresets(data))
+      .catch(() => notify("Connecting to Private Concierge server..."));
   }, []);
 
   const loadDashboard = async (targetPreset = presetId) => {
     try {
-      const [aRes, lRes] = await Promise.all([
+      const [aRes, lRes, iRes] = await Promise.all([
         fetch(`${API}/api/v1/analytics?preset_id=${targetPreset}`),
         fetch(`${API}/api/v1/leads?preset_id=${targetPreset}`),
+        fetch(`${API}/api/v1/invites?preset_id=${targetPreset}`),
       ]);
       setAnalytics(await aRes.json());
       setLeads(await lRes.json());
+      if (iRes.ok) setInvites(await iRes.json());
     } catch {
-      notify("Could not reach FastAPI backend at 127.0.0.1:8000");
+      notify("Could not reach backend server.");
     }
   };
 
   const handlePresetChange = (newId) => {
     setPresetId(newId);
     const nextBrand = presets.find((p) => p.id === newId)?.brand_name || "CONCIERGE";
+    setClientReady(false);
+    setVerifiedInvite(null);
     setLeadId(null);
     setQualStatus(null);
     setLiveExtraction(null);
     setLiveCriteria(null);
     setBookedSlot(null);
     setDrawerLead(null);
-    setMessages([
-      {
-        role: "assistant",
-        brand: nextBrand,
-        content: "Welcome. How may we assist you with your inquiry today?",
-      },
-    ]);
+    setMessages([]);
     if (view === "dashboard") loadDashboard(newId);
     notify(`Workspace switched to ${nextBrand}`);
   };
 
+  const startConciergeSession = async (e) => {
+    e.preventDefault();
+    const cleanName = prospectName.trim();
+    const cleanPhone = prospectPhone.trim();
+    if (!cleanName || !cleanPhone) {
+      notify("Please enter your full name and phone/WhatsApp.");
+      return;
+    }
+
+    const firstName = cleanName.split(" ")[0];
+    const cleanCode = inviteCode.trim().toUpperCase();
+    let inviteInfo = null;
+
+    if (cleanCode) {
+      setValidatingInvite(true);
+      try {
+        const res = await fetch(
+          `${API}/api/v1/invites/validate/${encodeURIComponent(cleanCode)}?preset_id=${presetId}`
+        );
+        if (!res.ok) {
+          setValidatingInvite(false);
+          notify("Invalid invitation code for this practice. Leave blank or verify.");
+          return;
+        }
+        inviteInfo = await res.json();
+        setVerifiedInvite(inviteInfo);
+      } catch {
+        setValidatingInvite(false);
+        notify("Could not validate invitation code.");
+        return;
+      }
+      setValidatingInvite(false);
+    } else {
+      setVerifiedInvite(null);
+    }
+
+    setClientReady(true);
+    setMessages([
+      {
+        role: "assistant",
+        brand: activePreset?.brand_name || "CONCIERGE",
+        content: inviteInfo
+          ? `Welcome, ${firstName}. Thank you for joining via private member invitation from ${inviteInfo.referrer_name} (${inviteInfo.code}) — your inquiry has priority routing. How may we assist you today?`
+          : `Welcome, ${firstName}. How may we assist you with your inquiry today?`,
+      },
+    ]);
+  };
+
   const resetChat = () => {
+    setClientReady(false);
+    setVerifiedInvite(null);
     setLeadId(null);
     setQualStatus(null);
     setLiveExtraction(null);
     setLiveCriteria(null);
     setBookedSlot(null);
-    setMessages([
-      {
-        role: "assistant",
-        brand: activePreset?.brand_name || "CONCIERGE",
-        content: "Welcome. How may we assist you with your inquiry today?",
-      },
-    ]);
+    setMessages([]);
   };
 
   const sendMessage = async () => {
     const text = input.trim();
     if (!text || isTyping) return;
-    const identity = prospectName.trim()
-      ? `${prospectName.trim()} (${igHandle.trim() || "@ig_demo_user"})`
-      : igHandle.trim() || "@ig_demo_user";
 
-    setMessages((prev) => [...prev, { role: "user", brand: identity, content: text }]);
+    const cleanName = prospectName.trim() || "Private Client";
+    const contactParts = [prospectPhone.trim(), prospectEmail.trim()].filter(Boolean);
+    const refTag = verifiedInvite
+      ? ` [REF: ${verifiedInvite.code} · ${verifiedInvite.referrer_name}]`
+      : "";
+    const fullIdentity =
+      (contactParts.length > 0 ? `${cleanName} · ${contactParts.join(" · ")}` : cleanName) +
+      refTag;
+
+    setMessages((prev) => [...prev, { role: "user", brand: cleanName, content: text }]);
     setInput("");
     setIsTyping(true);
 
@@ -359,7 +416,7 @@ export default function App() {
           preset_id: presetId,
           message: text,
           idempotency_key: crypto.randomUUID(),
-          full_name: identity,
+          full_name: fullIdentity,
         }),
       });
       const data = await res.json();
@@ -384,7 +441,29 @@ export default function App() {
       ]);
     } catch {
       setIsTyping(false);
-      notify("Connection error. Check if uvicorn is running.");
+      notify("Connection error. Please try again.");
+    }
+  };
+
+  const generateInvite = async (e) => {
+    e.preventDefault();
+    const name = newReferrer.trim();
+    if (!name) return;
+    try {
+      const res = await fetch(`${API}/api/v1/invites`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preset_id: presetId, referrer_name: name }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setInvites((prev) => [created, ...prev]);
+        setNewReferrer("");
+        navigator.clipboard?.writeText(created.code);
+        notify(`Invite ${created.code} created & copied!`);
+      }
+    } catch {
+      notify("Could not generate invite.");
     }
   };
 
@@ -417,9 +496,10 @@ export default function App() {
 
   const copyExecutiveBrief = (d) => {
     const ext = d.extracted_data || {};
+    const { cleanName, code, referrer } = parseReferral(d.full_name);
     const brief = [
       `EXECUTIVE BRIEF — ${d.preset?.brand_name || ""}`,
-      `Client: ${d.full_name}`,
+      `Client: ${cleanName}${code ? ` (VIP Invite: ${code}${referrer ? ` via ${referrer}` : ""})` : ""}`,
       `Status: ${d.qualification_status}`,
       `Service: ${ext.service_interest || "Pending"}`,
       `Location: ${ext.location || "Pending"}`,
@@ -509,6 +589,8 @@ export default function App() {
   const card3D = get3DCardStyle(theme.isDark, theme.accentHex, 3);
   const inset3D = get3DInsetStyle(theme.isDark, theme.accentHex);
   const btn3D = get3DButtonStyle(theme.accentHex);
+
+  const drawerParsed = drawerLead ? parseReferral(drawerLead.full_name) : null;
 
   return (
     <div
@@ -678,7 +760,7 @@ export default function App() {
                 className={splitView ? "grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-6 items-start" : "max-w-2xl mx-auto"}
               >
                 <div
-                  className={`border overflow-hidden flex flex-col h-[500px] ${theme.cardBg} ${theme.radius}`}
+                  className={`border overflow-hidden flex flex-col min-h-[510px] max-h-[540px] ${theme.cardBg} ${theme.radius}`}
                   style={get3DCardStyle(theme.isDark, theme.accentHex, 3.5)}
                 >
                   <div className="px-5 py-3.5 border-b border-inherit flex justify-between items-center">
@@ -686,168 +768,225 @@ export default function App() {
                       <div className={`${theme.displayFont} text-xl font-semibold`}>
                         {activePreset?.brand_name} {theme.chatTitle}
                       </div>
-                      <div className={`text-xs ${theme.mutedText}`}>Private Inquiry · Confidential</div>
+                      <div className={`text-xs ${theme.mutedText}`}>
+                        Private Inquiry · Confidential
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 relative">
-                      <button
-                        onClick={() => setShowDemoOptions((v) => !v)}
-                        className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 border rounded-lg cursor-pointer transition-transform active:scale-95 ${theme.softBg}`}
-                        style={inset3D}
-                      >
-                        <SlidersHorizontal className="w-3.5 h-3.5" />
-                        Demo Options
-                      </button>
+                    {clientReady && (
                       <button
                         onClick={resetChat}
                         className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 border rounded-lg cursor-pointer transition-transform active:scale-95 ${theme.softBg}`}
                         style={inset3D}
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        New
+                        New Inquiry
                       </button>
-
-                      <AnimatePresence>
-                        {showDemoOptions && (
-                          <motion.div
-                            initial={{ opacity: 0, scale: 0.94, y: -8 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.94, y: -8 }}
-                            transition={{ type: "spring", stiffness: 360, damping: 28 }}
-                            className={`absolute right-0 top-10 w-64 p-4 border z-40 rounded-xl ${theme.cardBg}`}
-                            style={card3D}
-                          >
-                            <div className={`text-[10px] uppercase tracking-widest font-bold mb-2 ${theme.mutedText}`}>
-                              Prospect Identity
-                            </div>
-                            <input
-                              value={igHandle}
-                              onChange={(e) => setIgHandle(e.target.value)}
-                              placeholder="Instagram @user"
-                              className={`w-full text-xs px-2.5 py-2 border rounded-lg mb-2 outline-none ${theme.softBg}`}
-                              style={inset3D}
-                            />
-                            <input
-                              value={prospectName}
-                              onChange={(e) => setProspectName(e.target.value)}
-                              placeholder="Name (optional)"
-                              className={`w-full text-xs px-2.5 py-2 border rounded-lg outline-none ${theme.softBg}`}
-                              style={inset3D}
-                            />
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  </div>
-
-                  <div className="flex-1 overflow-y-auto p-5 space-y-3.5">
-                    {messages.map((m, idx) => (
-                      <motion.div
-                        key={idx}
-                        initial={{ opacity: 0, x: m.role === "user" ? 20 : -20, scale: 0.98 }}
-                        animate={{ opacity: 1, x: 0, scale: 1 }}
-                        transition={{ type: "spring", stiffness: 320, damping: 26 }}
-                        className={`max-w-[82%] px-4 py-3 text-sm leading-relaxed border ${theme.radius} ${
-                          m.role === "user" ? `ml-auto ${theme.accentBg}` : `mr-auto ${theme.softBg}`
-                        }`}
-                        style={
-                          m.role === "user"
-                            ? btn3D
-                            : {
-                                boxShadow: theme.isDark
-                                  ? "0 8px 16px -6px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08)"
-                                  : "0 8px 16px -6px rgba(15,23,42,0.1), inset 0 1px 0 rgba(255,255,255,0.9)",
-                              }
-                        }
-                      >
-                        <div className="text-[10px] uppercase tracking-widest opacity-70 font-bold mb-1">
-                          {m.brand}
-                        </div>
-                        {m.content}
-                      </motion.div>
-                    ))}
-                    {isTyping && (
-                      <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className={`max-w-[110px] px-4 py-3 border ${theme.softBg} ${theme.radius} flex gap-1.5`}
-                        style={inset3D}
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce [animation-delay:150ms]" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce [animation-delay:300ms]" />
-                      </motion.div>
                     )}
                   </div>
 
-                  {qualStatus === "Qualified" && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className={`px-5 py-3.5 border-t ${theme.softBg}`}
+                  {!clientReady ? (
+                    <form
+                      onSubmit={startConciergeSession}
+                      className="flex-1 p-6 sm:p-7 flex flex-col justify-center space-y-3.5 overflow-y-auto"
                     >
-                      {bookedSlot ? (
-                        <div
-                          className={`p-3.5 border rounded-xl flex items-center justify-between gap-3 ${theme.cardBg}`}
-                          style={{
-                            borderLeft: `3px solid ${theme.accentHex}`,
-                            ...inset3D,
-                          }}
-                        >
+                      <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-bold" style={{ color: theme.accentHex }}>
+                        <Lock className="w-3.5 h-3.5" />
+                        Private Client Intake
+                      </div>
+                      <div>
+                        <h3 className={`${theme.displayFont} text-2xl font-semibold`}>
+                          Begin your confidential inquiry
+                        </h3>
+                        <p className={`text-xs mt-1 leading-relaxed ${theme.mutedText}`}>
+                          Share your contact details so our {specialistTitle} team can review your profile and follow up discreetly.
+                        </p>
+                      </div>
+
+                      <div className="space-y-3 pt-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <div className={`text-[10px] uppercase tracking-[0.18em] font-bold ${theme.accentText}`}>
-                              Private Invitation Confirmed
-                            </div>
-                            <div className="text-xs font-semibold mt-0.5">
-                              {specialistTitle} · {bookedSlot}
-                            </div>
-                            <div className={`text-[11px] ${theme.mutedText}`}>
-                              {activePreset?.consultation_fee_usd > 0
-                                ? `${fmtMoney(activePreset.consultation_fee_usd)} consultation retainer applied`
-                                : "Complimentary private consultation"}
-                            </div>
+                            <label className={`block text-[11px] font-semibold mb-1 ${theme.mutedText}`}>
+                              Full Name *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={prospectName}
+                              onChange={(e) => setProspectName(e.target.value)}
+                              placeholder="e.g., Claire Vance"
+                              className={`w-full text-sm px-3.5 py-2 border rounded-lg outline-none ${theme.softBg}`}
+                              style={inset3D}
+                            />
                           </div>
-                          <CheckCircle2 className="w-5 h-5 shrink-0" style={{ color: theme.accentHex }} />
+                          <div>
+                            <label className={`block text-[11px] font-semibold mb-1 ${theme.mutedText}`}>
+                              WhatsApp / Phone *
+                            </label>
+                            <input
+                              type="tel"
+                              required
+                              value={prospectPhone}
+                              onChange={(e) => setProspectPhone(e.target.value)}
+                              placeholder="+1 (305) 555-0192"
+                              className={`w-full text-sm px-3.5 py-2 border rounded-lg outline-none ${theme.softBg}`}
+                              style={inset3D}
+                            />
+                          </div>
                         </div>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={`text-xs font-semibold ${theme.mutedText}`}>Select slot:</span>
-                          <button
-                            onClick={() => bookSlot("Thursday at 10:00 AM EST")}
-                            className={`text-xs px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer ${theme.accentBg}`}
-                            style={btn3D}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className={`block text-[11px] font-semibold mb-1 ${theme.mutedText}`}>
+                              Email (Optional)
+                            </label>
+                            <input
+                              type="email"
+                              value={prospectEmail}
+                              onChange={(e) => setProspectEmail(e.target.value)}
+                              placeholder="name@company.com"
+                              className={`w-full text-sm px-3.5 py-2 border rounded-lg outline-none ${theme.softBg}`}
+                              style={inset3D}
+                            />
+                          </div>
+                          <div>
+                            <label className={`block text-[11px] font-semibold mb-1 ${theme.mutedText}`}>
+                              Invitation Code (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              value={inviteCode}
+                              onChange={(e) => setInviteCode(e.target.value)}
+                              placeholder="e.g., AURELIA-VIP"
+                              className={`w-full text-sm px-3.5 py-2 border rounded-lg outline-none uppercase ${theme.softBg}`}
+                              style={inset3D}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={validatingInvite}
+                        className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-xs font-semibold uppercase tracking-wider rounded-lg cursor-pointer transition-transform hover:-translate-y-0.5 active:translate-y-0.5 ${theme.accentBg}`}
+                        style={btn3D}
+                      >
+                        {validatingInvite ? "Verifying Invitation..." : "Enter Private Concierge"}
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="flex-1 overflow-y-auto p-5 space-y-3.5">
+                        {messages.map((m, idx) => (
+                          <motion.div
+                            key={idx}
+                            initial={{ opacity: 0, x: m.role === "user" ? 20 : -20, scale: 0.98 }}
+                            animate={{ opacity: 1, x: 0, scale: 1 }}
+                            transition={{ type: "spring", stiffness: 320, damping: 26 }}
+                            className={`max-w-[82%] px-4 py-3 text-sm leading-relaxed border ${theme.radius} ${
+                              m.role === "user" ? `ml-auto ${theme.accentBg}` : `mr-auto ${theme.softBg}`
+                            }`}
+                            style={
+                              m.role === "user"
+                                ? btn3D
+                                : {
+                                    boxShadow: theme.isDark
+                                      ? "0 8px 16px -6px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08)"
+                                      : "0 8px 16px -6px rgba(15,23,42,0.1), inset 0 1px 0 rgba(255,255,255,0.9)",
+                                  }
+                            }
                           >
-                            Thursday · 10:00 AM EST
-                          </button>
-                          <button
-                            onClick={() => bookSlot("Friday at 2:00 PM EST")}
-                            className={`text-xs px-3.5 py-1.5 rounded-lg font-semibold border cursor-pointer ${theme.cardBg}`}
+                            <div className="text-[10px] uppercase tracking-widest opacity-70 font-bold mb-1">
+                              {m.brand}
+                            </div>
+                            {m.content}
+                          </motion.div>
+                        ))}
+                        {isTyping && (
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            className={`max-w-[110px] px-4 py-3 border ${theme.softBg} ${theme.radius} flex gap-1.5`}
                             style={inset3D}
                           >
-                            Friday · 2:00 PM EST
-                          </button>
-                        </div>
-                      )}
-                    </motion.div>
-                  )}
+                            <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce [animation-delay:150ms]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce [animation-delay:300ms]" />
+                          </motion.div>
+                        )}
+                      </div>
 
-                  <div className="p-4 border-t border-inherit flex gap-2.5">
-                    <input
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-                      placeholder="Write your message..."
-                      className={`flex-1 text-sm px-3.5 py-2.5 border rounded-lg outline-none ${theme.softBg}`}
-                      style={inset3D}
-                    />
-                    <button
-                      onClick={sendMessage}
-                      className={`inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider rounded-lg cursor-pointer transition-transform hover:-translate-y-0.5 active:translate-y-0.5 ${theme.accentBg}`}
-                      style={btn3D}
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      Send
-                    </button>
-                  </div>
+                      {qualStatus === "Qualified" && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className={`px-5 py-3.5 border-t ${theme.softBg}`}
+                        >
+                          {bookedSlot ? (
+                            <div
+                              className={`p-3.5 border rounded-xl flex items-center justify-between gap-3 ${theme.cardBg}`}
+                              style={{
+                                borderLeft: `3px solid ${theme.accentHex}`,
+                                ...inset3D,
+                              }}
+                            >
+                              <div>
+                                <div className={`text-[10px] uppercase tracking-[0.18em] font-bold ${theme.accentText}`}>
+                                  Private Invitation Confirmed
+                                </div>
+                                <div className="text-xs font-semibold mt-0.5">
+                                  {specialistTitle} · {bookedSlot}
+                                </div>
+                                <div className={`text-[11px] ${theme.mutedText}`}>
+                                  {activePreset?.consultation_fee_usd > 0
+                                    ? `${fmtMoney(activePreset.consultation_fee_usd)} consultation retainer applied`
+                                    : "Complimentary private consultation"}
+                                </div>
+                              </div>
+                              <CheckCircle2 className="w-5 h-5 shrink-0" style={{ color: theme.accentHex }} />
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={`text-xs font-semibold ${theme.mutedText}`}>Select slot:</span>
+                              <button
+                                onClick={() => bookSlot("Thursday at 10:00 AM EST")}
+                                className={`text-xs px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer ${theme.accentBg}`}
+                                style={btn3D}
+                              >
+                                Thursday · 10:00 AM EST
+                              </button>
+                              <button
+                                onClick={() => bookSlot("Friday at 2:00 PM EST")}
+                                className={`text-xs px-3.5 py-1.5 rounded-lg font-semibold border cursor-pointer ${theme.cardBg}`}
+                                style={inset3D}
+                              >
+                                Friday · 2:00 PM EST
+                              </button>
+                            </div>
+                          )}
+                        </motion.div>
+                      )}
+
+                      <div className="p-4 border-t border-inherit flex gap-2.5">
+                        <input
+                          value={input}
+                          onChange={(e) => setInput(e.target.value)}
+                          onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+                          placeholder="Write your message..."
+                          className={`flex-1 text-sm px-3.5 py-2.5 border rounded-lg outline-none ${theme.softBg}`}
+                          style={inset3D}
+                        />
+                        <button
+                          onClick={sendMessage}
+                          className={`inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider rounded-lg cursor-pointer transition-transform hover:-translate-y-0.5 active:translate-y-0.5 ${theme.accentBg}`}
+                          style={btn3D}
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          Send
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* LIVE SPLIT VIEW BRIEF 3D */}
@@ -895,7 +1034,7 @@ export default function App() {
                       </>
                     ) : (
                       <p className={`text-xs ${theme.mutedText}`}>
-                        Send a message on the left to watch live client qualification and commercial rule checks update automatically.
+                        Complete the intake form and send a message to watch live client qualification and commercial rule checks update automatically.
                       </p>
                     )}
                   </motion.div>
@@ -934,10 +1073,7 @@ export default function App() {
                           <span className={`text-[10px] uppercase tracking-[0.14em] font-bold ${theme.mutedText}`}>
                             {kpi.label}
                           </span>
-                          <div
-                            className={`p-2 rounded-lg shrink-0 ${theme.accentBg}`}
-                            style={btn3D}
-                          >
+                          <div className={`p-2 rounded-lg shrink-0 ${theme.accentBg}`} style={btn3D}>
                             <Icon className="w-3.5 h-3.5" />
                           </div>
                         </div>
@@ -1133,42 +1269,111 @@ export default function App() {
                                 No inquiries
                               </div>
                             ) : (
-                              colLeads.map((lead) => (
-                                <motion.button
-                                  key={lead.id}
-                                  whileHover={{ y: -5, rotateX: 4, scale: 1.02 }}
-                                  whileTap={{ scale: 0.98 }}
-                                  onClick={() => openLeadDrawer(lead.id)}
-                                  className={`w-full text-left p-3 border rounded-lg cursor-pointer ${theme.cardBg}`}
-                                  style={{
-                                    borderLeft: `3px solid ${theme.accentHex}`,
-                                    backgroundImage: theme.isDark
-                                      ? `linear-gradient(145deg, rgba(255,255,255,0.06), ${theme.accentHex}10)`
-                                      : `linear-gradient(145deg, #ffffff, ${theme.accentHex}0b)`,
-                                    boxShadow: theme.isDark
-                                      ? `0 12px 22px -8px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.12)`
-                                      : `0 12px 22px -8px rgba(15,23,42,0.16), 0 4px 10px -4px ${theme.accentHex}1a, inset 0 1px 0 rgba(255,255,255,0.95)`,
-                                  }}
-                                >
-                                  <div className="flex items-center justify-between gap-2 mb-1">
-                                    <span className="text-xs font-semibold truncate">{lead.full_name}</span>
-                                    <span className={`text-[11px] font-semibold tabular-nums ${theme.accentText}`}>
-                                      {fmtMoney(lead.extracted_data?.budget_usd)}
-                                    </span>
-                                  </div>
-                                  <div className={`text-[11px] truncate ${theme.mutedText}`}>
-                                    {lead.extracted_data?.service_interest || "Inquiry in progress"}
-                                  </div>
-                                  <div className="mt-2">
-                                    <StatusBadge status={lead.qualification_status} />
-                                  </div>
-                                </motion.button>
-                              ))
+                              colLeads.map((lead) => {
+                                const { cleanName, code } = parseReferral(lead.full_name);
+                                return (
+                                  <motion.button
+                                    key={lead.id}
+                                    whileHover={{ y: -5, rotateX: 4, scale: 1.02 }}
+                                    whileTap={{ scale: 0.98 }}
+                                    onClick={() => openLeadDrawer(lead.id)}
+                                    className={`w-full text-left p-3 border rounded-lg cursor-pointer ${theme.cardBg}`}
+                                    style={{
+                                      borderLeft: `3px solid ${theme.accentHex}`,
+                                      backgroundImage: theme.isDark
+                                        ? `linear-gradient(145deg, rgba(255,255,255,0.06), ${theme.accentHex}10)`
+                                        : `linear-gradient(145deg, #ffffff, ${theme.accentHex}0b)`,
+                                      boxShadow: theme.isDark
+                                        ? `0 12px 22px -8px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.12)`
+                                        : `0 12px 22px -8px rgba(15,23,42,0.16), 0 4px 10px -4px ${theme.accentHex}1a, inset 0 1px 0 rgba(255,255,255,0.95)`,
+                                    }}
+                                  >
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                      <span className="text-xs font-semibold truncate">{cleanName}</span>
+                                      <span className={`text-[11px] font-semibold tabular-nums ${theme.accentText}`}>
+                                        {fmtMoney(lead.extracted_data?.budget_usd)}
+                                      </span>
+                                    </div>
+                                    <div className={`text-[11px] truncate ${theme.mutedText}`}>
+                                      {lead.extracted_data?.service_interest || "Inquiry in progress"}
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                      <StatusBadge status={lead.qualification_status} />
+                                      {code && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full bg-amber-500/15 text-amber-600 border border-amber-500/35">
+                                          <Award className="w-2.5 h-2.5" />
+                                          VIP · {code}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </motion.button>
+                                );
+                              })
                             )}
                           </div>
                         </div>
                       );
                     })}
+                  </div>
+                </div>
+
+                {/* VIP MEMBER INVITATIONS 3D */}
+                <div className={`p-5 border space-y-4 ${theme.cardBg} ${theme.radius}`} style={card3D}>
+                  <div className="flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                      <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
+                        VIP Member Invitations
+                      </div>
+                      <p className={`text-xs mt-0.5 ${theme.mutedText}`}>
+                        Generate trackable referral codes for existing premium clients.
+                      </p>
+                    </div>
+                    <form onSubmit={generateInvite} className="flex flex-wrap items-center gap-2">
+                      <input
+                        value={newReferrer}
+                        onChange={(e) => setNewReferrer(e.target.value)}
+                        placeholder="VIP Client Name (e.g. Claire Vance)"
+                        className={`text-xs px-3 py-2 border rounded-lg outline-none w-56 ${theme.softBg}`}
+                        style={inset3D}
+                      />
+                      <button
+                        type="submit"
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer ${theme.accentBg}`}
+                        style={btn3D}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Generate Invite
+                      </button>
+                    </form>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {invites.map((inv) => (
+                      <div
+                        key={inv.id}
+                        className={`p-3 border rounded-lg flex items-center justify-between gap-2 ${theme.softBg}`}
+                        style={inset3D}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold font-mono-code tracking-wider">
+                            {inv.code}
+                          </div>
+                          <div className={`text-[11px] truncate ${theme.mutedText}`}>
+                            Referred by {inv.referrer_name} · {inv.uses_count} {inv.uses_count === 1 ? "use" : "uses"}
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard?.writeText(inv.code);
+                            notify(`Copied ${inv.code}`);
+                          }}
+                          className={`p-1.5 border rounded-md cursor-pointer shrink-0 ${theme.cardBg}`}
+                          title="Copy code"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </motion.section>
@@ -1207,10 +1412,16 @@ export default function App() {
                     Client Dossier
                   </div>
                   <h3 className={`${theme.displayFont} text-2xl font-semibold mt-0.5`}>
-                    {drawerLead.full_name}
+                    {drawerParsed?.cleanName}
                   </h3>
-                  <div className="mt-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     <StatusBadge status={drawerLead.qualification_status} />
+                    {drawerParsed?.code && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-amber-500/15 text-amber-600 border border-amber-500/35">
+                        <Award className="w-3 h-3" />
+                        VIP · {drawerParsed.code}{drawerParsed.referrer ? ` (${drawerParsed.referrer})` : ""}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1313,7 +1524,7 @@ export default function App() {
                     {drawerLead.messages.map((m, idx) => (
                       <div key={idx} className={`p-3 border rounded-lg text-xs ${theme.softBg}`} style={inset3D}>
                         <div className={`text-[10px] uppercase font-bold mb-1 ${theme.mutedText}`}>
-                          {(m.sender || m.role) === "user" ? drawerLead.full_name : drawerLead.preset?.brand_name || "Concierge"}
+                          {(m.sender || m.role) === "user" ? drawerParsed?.cleanName : drawerLead.preset?.brand_name || "Concierge"}
                         </div>
                         {m.content}
                       </div>

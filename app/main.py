@@ -1,3 +1,5 @@
+import secrets
+import string
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -9,7 +11,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db.database import Base, SessionLocal, engine, get_db
-from app.db.models import ConsultationRequestModel, LeadModel, MessageModel
+from app.db.models import (
+    ConsultationRequestModel,
+    InvitationCodeModel,
+    LeadModel,
+    MessageModel,
+)
 from app.rules.presets import PRESETS, get_preset
 from app.schemas.lead import LeadExtraction
 from app.services.conversation import ConversationEngine
@@ -18,109 +25,121 @@ from app.services.conversation import ConversationEngine
 def seed_demo_data() -> None:
     db = SessionLocal()
     try:
-        if db.query(LeadModel).count() > 0:
-            return
+        if db.query(LeadModel).count() == 0:
+            demo_leads = [
+                # AURELIA CLINIC
+                ("aurelia_clinic", "@claire.vance", "Claire Vance", "consultation_pending", "Qualified",
+                 {"service_interest": "Full-face regenerative & longevity protocol", "location": "Brickell, Miami", "budget_usd": 22000, "timeline_months": 1, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Seeking comprehensive anti-aging and regenerative laser protocol within 30 days."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
+                 "propose_consultation_slots", "All AURELIA clinical & retainer criteria met.", 1420),
+                ("aurelia_clinic", "@marcus.chen", "Marcus Chen", "in_qualification", "Needs more information",
+                 {"service_interest": "Hormone optimization & longevity panel", "location": "Coral Gables, FL", "budget_usd": 15000, "timeline_months": 2, "consultation_fee_accepted": None, "decision_maker": True, "client_goals_summary": "Interested in executive longevity program; confirming $500 consultation retainer."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Not provided", "decision_maker": "Met"},
+                 "ask_next_missing_field: consultation_fee", "Awaiting confirmation of $500 private consultation retainer.", 1180),
+                ("aurelia_clinic", "@elena.rostova", "Elena Rostova", "human_review", "Human review",
+                 {"service_interest": "Bespoke aesthetic rejuvenation", "location": "Miami Beach, FL", "budget_usd": 8500, "timeline_months": 1, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Borderline investment ($8,500); accepted consultation fee and requested specialist review."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Borderline ($8,500)", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
+                 "route_to_human_review", "Borderline investment near $10,000 threshold.", 1350),
+                ("aurelia_clinic", "@promo.hunter99", "@promo.hunter99", "closed_not_a_fit", "Not a fit",
+                 {"service_interest": "Single filler touch-up", "location": "Orlando, FL", "budget_usd": 900, "timeline_months": 1, "consultation_fee_accepted": False, "decision_maker": True, "client_goals_summary": "Price shopping outside Miami coverage area and below minimum protocol threshold."},
+                 {"service_interest": "Met", "location": "Not met (Orlando, FL)", "budget": "Not met ($900 < $10,000)", "timeline": "Met", "consultation_fee": "Not met (declined fee)", "decision_maker": "Met"},
+                 "polite_decline", "Outside Miami coverage and below $10,000 minimum protocol.", 980),
 
-        demo_leads = [
-            # AURELIA CLINIC
-            ("aurelia_clinic", "@claire.vance", "Claire Vance", "consultation_pending", "Qualified",
-             {"service_interest": "Full-face regenerative & longevity protocol", "location": "Brickell, Miami", "budget_usd": 22000, "timeline_months": 1, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Seeking comprehensive anti-aging and regenerative laser protocol within 30 days."},
-             {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
-             "propose_consultation_slots", "All AURELIA clinical & retainer criteria met.", 1420),
-            ("aurelia_clinic", "@marcus.chen", "Marcus Chen", "in_qualification", "Needs more information",
-             {"service_interest": "Hormone optimization & longevity panel", "location": "Coral Gables, FL", "budget_usd": 15000, "timeline_months": 2, "consultation_fee_accepted": None, "decision_maker": True, "client_goals_summary": "Interested in executive longevity program; confirming $500 consultation retainer."},
-             {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Not provided", "decision_maker": "Met"},
-             "ask_next_missing_field: consultation_fee", "Awaiting confirmation of $500 private consultation retainer.", 1180),
-            ("aurelia_clinic", "@elena.rostova", "Elena Rostova", "human_review", "Human review",
-             {"service_interest": "Bespoke aesthetic rejuvenation", "location": "Miami Beach, FL", "budget_usd": 8500, "timeline_months": 1, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Borderline investment ($8,500); accepted consultation fee and requested specialist review."},
-             {"service_interest": "Met", "location": "Met", "budget": "Borderline ($8,500)", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
-             "route_to_human_review", "Borderline investment near $10,000 threshold.", 1350),
-            ("aurelia_clinic", "@promo.hunter99", "@promo.hunter99", "closed_not_a_fit", "Not a fit",
-             {"service_interest": "Single filler touch-up", "location": "Orlando, FL", "budget_usd": 900, "timeline_months": 1, "consultation_fee_accepted": False, "decision_maker": True, "client_goals_summary": "Price shopping outside Miami coverage area and below minimum protocol threshold."},
-             {"service_interest": "Met", "location": "Not met (Orlando, FL)", "budget": "Not met ($900 < $10,000)", "timeline": "Met", "consultation_fee": "Not met (declined fee)", "decision_maker": "Met"},
-             "polite_decline", "Outside Miami coverage and below $10,000 minimum protocol.", 980),
+                # VANGUARD LAW
+                ("vanguard_law", "@d.kensington", "David Kensington", "consultation_pending", "Qualified",
+                 {"service_interest": "Cross-border M&A & holding restructuring", "location": "Manhattan, NYC", "budget_usd": 65000, "timeline_months": 1, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Acquiring a software subsidiary; $65k retainer approved and $750 consult accepted."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
+                 "propose_consultation_slots", "All VANGUARD & CO. corporate mandate criteria met.", 1510),
+                ("vanguard_law", "@sarah.alvarez", "Sarah Alvarez", "in_qualification", "Needs more information",
+                 {"service_interest": "Executive employment & equity dispute", "location": "Brooklyn, NY", "budget_usd": 30000, "timeline_months": None, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Seeking counsel on partner exit; timeline confirmation pending."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Not provided", "consultation_fee": "Met", "decision_maker": "Met"},
+                 "ask_next_missing_field: timeline", "Awaiting urgency and filing timeline.", 1290),
+                ("vanguard_law", "@j.miller.ops", "James Miller", "human_review", "Human review",
+                 {"service_interest": "Commercial lease & IP licensing", "location": "Greenwich, CT", "budget_usd": 22000, "timeline_months": 2, "consultation_fee_accepted": True, "decision_maker": False, "client_goals_summary": "In-house operations lead inquiring on behalf of CEO; requires Managing Partner review."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Borderline ($22,000)", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Not authorized"},
+                 "route_to_human_review", "Borderline retainer and requires primary decision-maker.", 1400),
+                ("vanguard_law", "@startup.founder1", "@startup.founder1", "closed_not_a_fit", "Not a fit",
+                 {"service_interest": "Standard NDA template", "location": "Austin, TX", "budget_usd": 1200, "timeline_months": 1, "consultation_fee_accepted": False, "decision_maker": True, "client_goals_summary": "Low-budget document review outside NY jurisdiction."},
+                 {"service_interest": "Met", "location": "Not met (Austin, TX)", "budget": "Not met ($1,200 < $25,000)", "timeline": "Met", "consultation_fee": "Not met (declined fee)", "decision_maker": "Met"},
+                 "polite_decline", "Outside NY coverage and below $25,000 minimum retainer.", 1050),
 
-            # VANGUARD LAW
-            ("vanguard_law", "@d.kensington", "David Kensington", "consultation_pending", "Qualified",
-             {"service_interest": "Cross-border M&A & holding restructuring", "location": "Manhattan, NYC", "budget_usd": 65000, "timeline_months": 1, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Acquiring a software subsidiary; $65k retainer approved and $750 consult accepted."},
-             {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
-             "propose_consultation_slots", "All VANGUARD & CO. corporate mandate criteria met.", 1510),
-            ("vanguard_law", "@sarah.alvarez", "Sarah Alvarez", "in_qualification", "Needs more information",
-             {"service_interest": "Executive employment & equity dispute", "location": "Brooklyn, NY", "budget_usd": 30000, "timeline_months": None, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Seeking counsel on partner exit; timeline confirmation pending."},
-             {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Not provided", "consultation_fee": "Met", "decision_maker": "Met"},
-             "ask_next_missing_field: timeline", "Awaiting urgency and filing timeline.", 1290),
-            ("vanguard_law", "@j.miller.ops", "James Miller", "human_review", "Human review",
-             {"service_interest": "Commercial lease & IP licensing", "location": "Greenwich, CT", "budget_usd": 22000, "timeline_months": 2, "consultation_fee_accepted": True, "decision_maker": False, "client_goals_summary": "In-house operations lead inquiring on behalf of CEO; requires Managing Partner review."},
-             {"service_interest": "Met", "location": "Met", "budget": "Borderline ($22,000)", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Not authorized"},
-             "route_to_human_review", "Borderline retainer and requires primary decision-maker.", 1400),
-            ("vanguard_law", "@startup.founder1", "@startup.founder1", "closed_not_a_fit", "Not a fit",
-             {"service_interest": "Standard NDA template", "location": "Austin, TX", "budget_usd": 1200, "timeline_months": 1, "consultation_fee_accepted": False, "decision_maker": True, "client_goals_summary": "Low-budget document review outside NY jurisdiction."},
-             {"service_interest": "Met", "location": "Not met (Austin, TX)", "budget": "Not met ($1,200 < $25,000)", "timeline": "Met", "consultation_fee": "Not met (declined fee)", "decision_maker": "Met"},
-             "polite_decline", "Outside NY coverage and below $25,000 minimum retainer.", 1050),
+                # STERLING WEALTH
+                ("sterling_wealth", "@r.beaumont", "Richard Beaumont", "consultation_pending", "Qualified",
+                 {"service_interest": "Multi-generational trust & tax optimization", "location": "Palm Beach, FL", "budget_usd": 4500000, "timeline_months": 2, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Post-exit liquidity event ($4.5M AUM); ready for Senior Wealth Advisor briefing."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
+                 "propose_consultation_slots", "All STERLING PRIVATE wealth thresholds met.", 1380),
+                ("sterling_wealth", "@linda.hart", "Linda Hart", "in_qualification", "Needs more information",
+                 {"service_interest": "Private portfolio & estate insurance", "location": "Naples, FL", "budget_usd": 1800000, "timeline_months": 3, "consultation_fee_accepted": None, "decision_maker": True, "client_goals_summary": "Evaluating estate liquidity solutions; confirming $1,000 advisory fee."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Not provided", "decision_maker": "Met"},
+                 "ask_next_missing_field: consultation_fee", "Awaiting confirmation of $1,000 advisory fee.", 1210),
+                ("sterling_wealth", "@t.keller", "Thomas Keller", "human_review", "Human review",
+                 {"service_interest": "Retirement & business succession", "location": "Miami, FL", "budget_usd": 850000, "timeline_months": 4, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Borderline investable assets ($850k) with expected business sale next year."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Borderline ($850,000)", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
+                 "route_to_human_review", "Borderline AUM ($850k) near $1M threshold.", 1310),
+                ("sterling_wealth", "@crypto.alex", "@crypto.alex", "closed_not_a_fit", "Not a fit",
+                 {"service_interest": "Short-term stock tips", "location": "Chicago, IL", "budget_usd": 75000, "timeline_months": 1, "consultation_fee_accepted": False, "decision_maker": True, "client_goals_summary": "Below $1M investable asset minimum and outside Florida coverage."},
+                 {"service_interest": "Met", "location": "Not met (Chicago, IL)", "budget": "Not met ($75,000 < $1,000,000)", "timeline": "Met", "consultation_fee": "Not met (declined fee)", "decision_maker": "Met"},
+                 "polite_decline", "Below $1M AUM minimum and outside Florida.", 990),
 
-            # STERLING WEALTH
-            ("sterling_wealth", "@r.beaumont", "Richard Beaumont", "consultation_pending", "Qualified",
-             {"service_interest": "Multi-generational trust & tax optimization", "location": "Palm Beach, FL", "budget_usd": 4500000, "timeline_months": 2, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Post-exit liquidity event ($4.5M AUM); ready for Senior Wealth Advisor briefing."},
-             {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
-             "propose_consultation_slots", "All STERLING PRIVATE wealth thresholds met.", 1380),
-            ("sterling_wealth", "@linda.hart", "Linda Hart", "in_qualification", "Needs more information",
-             {"service_interest": "Private portfolio & estate insurance", "location": "Naples, FL", "budget_usd": 1800000, "timeline_months": 3, "consultation_fee_accepted": None, "decision_maker": True, "client_goals_summary": "Evaluating estate liquidity solutions; confirming $1,000 advisory fee."},
-             {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Not provided", "decision_maker": "Met"},
-             "ask_next_missing_field: consultation_fee", "Awaiting confirmation of $1,000 advisory fee.", 1210),
-            ("sterling_wealth", "@t.keller", "Thomas Keller", "human_review", "Human review",
-             {"service_interest": "Retirement & business succession", "location": "Miami, FL", "budget_usd": 850000, "timeline_months": 4, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Borderline investable assets ($850k) with expected business sale next year."},
-             {"service_interest": "Met", "location": "Met", "budget": "Borderline ($850,000)", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
-             "route_to_human_review", "Borderline AUM ($850k) near $1M threshold.", 1310),
-            ("sterling_wealth", "@crypto.alex", "@crypto.alex", "closed_not_a_fit", "Not a fit",
-             {"service_interest": "Short-term stock tips", "location": "Chicago, IL", "budget_usd": 75000, "timeline_months": 1, "consultation_fee_accepted": False, "decision_maker": True, "client_goals_summary": "Below $1M investable asset minimum and outside Florida coverage."},
-             {"service_interest": "Met", "location": "Not met (Chicago, IL)", "budget": "Not met ($75,000 < $1,000,000)", "timeline": "Met", "consultation_fee": "Not met (declined fee)", "decision_maker": "Met"},
-             "polite_decline", "Below $1M AUM minimum and outside Florida.", 990),
+                # MERCER REALTY
+                ("mercer_realty", "@v.montgomery", "Victoria Montgomery", "consultation_pending", "Qualified",
+                 {"service_interest": "Waterfront penthouse acquisition", "location": "Miami Beach, FL", "budget_usd": 5200000, "timeline_months": 3, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Cash buyer seeking off-market waterfront penthouse in Miami Beach ($5.2M)."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
+                 "propose_consultation_slots", "All MERCER ESTATES acquisition criteria met.", 1440),
+                ("mercer_realty", "@henrique.silva", "Henrique Silva", "in_qualification", "Needs more information",
+                 {"service_interest": "Private villa in Coral Gables", "location": "Coral Gables, FL", "budget_usd": 3100000, "timeline_months": None, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Relocating family to Coral Gables; confirming target closing timeline."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Not provided", "consultation_fee": "Met", "decision_maker": "Met"},
+                 "ask_next_missing_field: timeline", "Awaiting target acquisition timeline.", 1160),
+                ("mercer_realty", "@nina.patel", "Nina Patel", "human_review", "Human review",
+                 {"service_interest": "Luxury condo investment", "location": "Coconut Grove, FL", "budget_usd": 1750000, "timeline_months": 6, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Borderline acquisition budget ($1.75M) for Coconut Grove new development."},
+                 {"service_interest": "Met", "location": "Met", "budget": "Borderline ($1,750,000)", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
+                 "route_to_human_review", "Borderline budget ($1.75M) near $2M threshold.", 1280),
+                ("mercer_realty", "@tampa.buyer", "@tampa.buyer", "closed_not_a_fit", "Not a fit",
+                 {"service_interest": "2-bedroom condo", "location": "Tampa, FL", "budget_usd": 550000, "timeline_months": 2, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Outside South Florida luxury coverage and below $2M minimum."},
+                 {"service_interest": "Met", "location": "Not met (Tampa, FL)", "budget": "Not met ($550,000 < $2,000,000)", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
+                 "polite_decline", "Outside coverage area and below $2M minimum.", 940),
+            ]
 
-            # MERCER REALTY
-            ("mercer_realty", "@v.montgomery", "Victoria Montgomery", "consultation_pending", "Qualified",
-             {"service_interest": "Waterfront penthouse acquisition", "location": "Miami Beach, FL", "budget_usd": 5200000, "timeline_months": 3, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Cash buyer seeking off-market waterfront penthouse in Miami Beach ($5.2M)."},
-             {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
-             "propose_consultation_slots", "All MERCER ESTATES acquisition criteria met.", 1440),
-            ("mercer_realty", "@henrique.silva", "Henrique Silva", "in_qualification", "Needs more information",
-             {"service_interest": "Private villa in Coral Gables", "location": "Coral Gables, FL", "budget_usd": 3100000, "timeline_months": None, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Relocating family to Coral Gables; confirming target closing timeline."},
-             {"service_interest": "Met", "location": "Met", "budget": "Met", "timeline": "Not provided", "consultation_fee": "Met", "decision_maker": "Met"},
-             "ask_next_missing_field: timeline", "Awaiting target acquisition timeline.", 1160),
-            ("mercer_realty", "@nina.patel", "Nina Patel", "human_review", "Human review",
-             {"service_interest": "Luxury condo investment", "location": "Coconut Grove, FL", "budget_usd": 1750000, "timeline_months": 6, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Borderline acquisition budget ($1.75M) for Coconut Grove new development."},
-             {"service_interest": "Met", "location": "Met", "budget": "Borderline ($1,750,000)", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
-             "route_to_human_review", "Borderline budget ($1.75M) near $2M threshold.", 1280),
-            ("mercer_realty", "@tampa.buyer", "@tampa.buyer", "closed_not_a_fit", "Not a fit",
-             {"service_interest": "2-bedroom condo", "location": "Tampa, FL", "budget_usd": 550000, "timeline_months": 2, "consultation_fee_accepted": True, "decision_maker": True, "client_goals_summary": "Outside South Florida luxury coverage and below $2M minimum."},
-             {"service_interest": "Met", "location": "Not met (Tampa, FL)", "budget": "Not met ($550,000 < $2,000,000)", "timeline": "Met", "consultation_fee": "Met", "decision_maker": "Met"},
-             "polite_decline", "Outside coverage area and below $2M minimum.", 940),
-        ]
+            for preset_id, handle, name, stage, status, ext, crit, action, reason, lat in demo_leads:
+                lead = LeadModel(
+                    preset_id=preset_id,
+                    full_name=f"{name} ({handle})" if not name.startswith("@") else handle,
+                    pipeline_stage=stage,
+                    qualification_status=status,
+                    extracted_data=ext,
+                    missing_fields=[],
+                    criteria_results=crit,
+                    next_best_action=action,
+                    reasoning=reason,
+                )
+                db.add(lead)
+                db.flush()
+                db.add(MessageModel(
+                    lead_id=lead.id,
+                    sender="user",
+                    content=f"Hi, I'm interested in {ext['service_interest']} in {ext['location']}.",
+                ))
+                db.add(MessageModel(
+                    lead_id=lead.id,
+                    sender="assistant",
+                    content=ext["client_goals_summary"],
+                    extracted_snapshot=ext,
+                    latency_ms=lat,
+                ))
 
-        for preset_id, handle, name, stage, status, ext, crit, action, reason, lat in demo_leads:
-            lead = LeadModel(
-                preset_id=preset_id,
-                full_name=f"{name} ({handle})" if not name.startswith("@") else handle,
-                pipeline_stage=stage,
-                qualification_status=status,
-                extracted_data=ext,
-                missing_fields=[],
-                criteria_results=crit,
-                next_best_action=action,
-                reasoning=reason,
-            )
-            db.add(lead)
-            db.flush()
-            db.add(MessageModel(
-                lead_id=lead.id,
-                sender="user",
-                content=f"Hi, I'm interested in {ext['service_interest']} in {ext['location']}.",
-            ))
-            db.add(MessageModel(
-                lead_id=lead.id,
-                sender="assistant",
-                content=ext["client_goals_summary"],
-                extracted_snapshot=ext,
-                latency_ms=lat,
-            ))
+        if db.query(InvitationCodeModel).count() == 0:
+            default_invites = [
+                ("aurelia_clinic", "AURELIA-VIP", "Claire Vance"),
+                ("vanguard_law", "VANGUARD-VIP", "David Kensington"),
+                ("sterling_wealth", "STERLING-VIP", "Richard Beaumont"),
+                ("mercer_realty", "MERCER-VIP", "Victoria Montgomery"),
+            ]
+            for preset_id, code, referrer in default_invites:
+                db.add(InvitationCodeModel(
+                    preset_id=preset_id,
+                    code=code,
+                    referrer_name=referrer,
+                ))
 
         db.commit()
     finally:
@@ -137,7 +156,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Private Concierge Engine API",
     description="High-Ticket Client Acquisition & Operations Demo",
-    version="2.1.0",
+    version="2.2.0",
     lifespan=lifespan,
 )
 
@@ -173,11 +192,23 @@ class ConsultationCreateRequest(BaseModel):
     preferred_slot: str
 
 
+class InviteCreateRequest(BaseModel):
+    preset_id: str
+    referrer_name: str = Field(min_length=2, max_length=120)
+
+
 VALID_STAGES = {
     "consultation_pending": "Qualified",
     "in_qualification": "Needs more information",
     "human_review": "Human review",
     "closed_not_a_fit": "Not a fit",
+}
+
+INVITE_PREFIX = {
+    "aurelia_clinic": "AURELIA",
+    "vanguard_law": "VANGUARD",
+    "sterling_wealth": "STERLING",
+    "mercer_realty": "MERCER",
 }
 
 
@@ -211,6 +242,72 @@ def health() -> dict[str, str]:
 @app.get("/api/v1/presets")
 def list_presets() -> list[dict]:
     return [p.model_dump() for p in PRESETS.values()]
+
+
+@app.get("/api/v1/invites")
+def list_invites(preset_id: str | None = None, db: Session = Depends(get_db)) -> list[dict]:
+    query = db.query(InvitationCodeModel).order_by(InvitationCodeModel.created_at.desc())
+    if preset_id:
+        query = query.filter(InvitationCodeModel.preset_id == preset_id)
+    invites = query.all()
+    return [
+        {
+            "id": inv.id,
+            "code": inv.code,
+            "preset_id": inv.preset_id,
+            "referrer_name": inv.referrer_name,
+            "uses_count": inv.uses_count,
+            "active": inv.active,
+        }
+        for inv in invites
+    ]
+
+
+@app.post("/api/v1/invites")
+def create_invite(payload: InviteCreateRequest, db: Session = Depends(get_db)) -> dict:
+    prefix = INVITE_PREFIX.get(payload.preset_id, "VIP")
+    alphabet = string.ascii_uppercase + string.digits
+    code = f"{prefix}-{''.join(secrets.choice(alphabet) for _ in range(4))}"
+    invite = InvitationCodeModel(
+        code=code,
+        preset_id=payload.preset_id,
+        referrer_name=payload.referrer_name.strip(),
+    )
+    db.add(invite)
+    db.commit()
+    db.refresh(invite)
+    return {
+        "id": invite.id,
+        "code": invite.code,
+        "preset_id": invite.preset_id,
+        "referrer_name": invite.referrer_name,
+        "uses_count": invite.uses_count,
+        "active": invite.active,
+    }
+
+
+@app.get("/api/v1/invites/validate/{code}")
+def validate_invite(
+    code: str, preset_id: str | None = None, db: Session = Depends(get_db)
+) -> dict:
+    clean = code.strip().upper()
+    query = db.query(InvitationCodeModel).filter(
+        InvitationCodeModel.code == clean,
+        InvitationCodeModel.active.is_(True),
+    )
+    if preset_id:
+        query = query.filter(InvitationCodeModel.preset_id == preset_id)
+    invite = query.first()
+    if not invite:
+        raise HTTPException(status_code=404, detail="Invalid or inactive invitation code")
+    invite.uses_count += 1
+    db.commit()
+    return {
+        "valid": True,
+        "code": invite.code,
+        "referrer_name": invite.referrer_name,
+        "uses_count": invite.uses_count,
+    }
 
 
 @app.post("/api/v1/chat/message")
