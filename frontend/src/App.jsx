@@ -53,9 +53,14 @@ const fmtMoney = (val) =>
 const parseReferral = (fullName = "") => {
   const match = fullName.match(/\[REF:\s*([^\]]+)\]/i);
   const rawRef = match ? match[1].trim() : null;
-  const cleanName = fullName.replace(/\s*\[REF:[^\]]+\]/gi, "").trim();
+  const withoutRef = fullName.replace(/\s*\[REF:[^\]]+\]/gi, "").trim();
+  const parts = withoutRef.split("·").map((s) => s.trim()).filter(Boolean);
+  const cleanName = parts[0] || withoutRef;
+  const rest = parts.slice(1);
+  const email = rest.find((x) => x.includes("@")) || null;
+  const phone = rest.find((x) => !x.includes("@")) || null;
   const [code, referrer] = rawRef ? rawRef.split("·").map((s) => s.trim()) : [null, null];
-  return { cleanName, code, referrer };
+  return { cleanName, phone, email, code, referrer };
 };
 
 const get3DCardStyle = (isDark, accentHex, topWidth = 3) => ({
@@ -496,10 +501,12 @@ export default function App() {
 
   const copyExecutiveBrief = (d) => {
     const ext = d.extracted_data || {};
-    const { cleanName, code, referrer } = parseReferral(d.full_name);
+    const { cleanName, phone, email, code, referrer } = parseReferral(d.full_name);
     const brief = [
       `EXECUTIVE BRIEF — ${d.preset?.brand_name || ""}`,
       `Client: ${cleanName}${code ? ` (VIP Invite: ${code}${referrer ? ` via ${referrer}` : ""})` : ""}`,
+      ...(phone ? [`WhatsApp / Phone: ${phone}`] : []),
+      ...(email ? [`Email: ${email}`] : []),
       `Status: ${d.qualification_status}`,
       `Service: ${ext.service_interest || "Pending"}`,
       `Location: ${ext.location || "Pending"}`,
@@ -546,8 +553,7 @@ export default function App() {
       return acc;
     },
     []
-  );
-
+  ); 
   const filteredLeads = leads.filter((l) => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
@@ -1078,10 +1084,11 @@ export default function App() {
                           </span>
                           <div className={`p-2 rounded-lg shrink-0 ${theme.accentBg}`} style={btn3D}>
                             <Icon className="w-3.5 h-3.5" />
-</div>
+                          </div>
                         </div>
                         <div className={`${theme.displayFont} text-2xl xl:text-3xl font-semibold mt-2.5 tabular-nums`}>
-                          <AnimatedNumber value={kpi.raw} prefix={kpi.prefix} suffix={kpi.suffix} decimals={kpi.dec} />
+
+<AnimatedNumber value={kpi.raw} prefix={kpi.prefix} suffix={kpi.suffix} decimals={kpi.dec} />
                         </div>
                         <div className="flex items-center justify-between gap-2 mt-3">
                           <span className={`text-[11px] font-semibold whitespace-nowrap ${theme.accentText}`}>
@@ -1460,6 +1467,14 @@ export default function App() {
 
               <div className={`p-4 border rounded-xl grid grid-cols-2 gap-3 text-xs ${theme.softBg}`} style={inset3D}>
                 <div>
+                  <span className={theme.mutedText}>WhatsApp / Phone</span>
+                  <div className="font-semibold break-all">{drawerParsed?.phone || "Not provided"}</div>
+                </div>
+                <div>
+                  <span className={theme.mutedText}>Email</span>
+                  <div className="font-semibold break-all">{drawerParsed?.email || "Not provided"}</div>
+                </div>
+                <div>
                   <span className={theme.mutedText}>Service Interest</span>
                   <div className="font-semibold">{drawerLead.extracted_data?.service_interest || "Pending"}</div>
                 </div>
@@ -1569,3 +1584,5 @@ export default function App() {
     </div>
   );
 }
+                          
+                       
