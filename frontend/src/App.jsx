@@ -505,6 +505,9 @@ export default function App() {
       `Location: ${ext.location || "Pending"}`,
       `${d.preset?.budget_label || "Budget"}: ${fmtMoney(ext.budget_usd)}`,
       `Timeline: ${ext.timeline_months != null ? `${ext.timeline_months} months` : "Pending"}`,
+      ...(d.consultations?.length > 0
+        ? [`Booked Consultation: ${d.consultations[d.consultations.length - 1].preferred_slot}`]
+        : []),
       `Summary: ${ext.client_goals_summary || d.reasoning}`,
     ].join("\n");
     navigator.clipboard.writeText(brief);
@@ -581,7 +584,7 @@ export default function App() {
 
   const kanbanColumns = [
     { key: "in_qualification", title: "In Qualification" },
-    { key: "consultation_pending", title: "Ready to Book" },
+    { key: "consultation_pending", title: "Consultations" },
     { key: "human_review", title: "Partner Review" },
     { key: "closed_not_a_fit", title: "Filtered Out" },
   ];
@@ -1075,7 +1078,7 @@ export default function App() {
                           </span>
                           <div className={`p-2 rounded-lg shrink-0 ${theme.accentBg}`} style={btn3D}>
                             <Icon className="w-3.5 h-3.5" />
-                          </div>
+</div>
                         </div>
                         <div className={`${theme.displayFont} text-2xl xl:text-3xl font-semibold mt-2.5 tabular-nums`}>
                           <AnimatedNumber value={kpi.raw} prefix={kpi.prefix} suffix={kpi.suffix} decimals={kpi.dec} />
@@ -1305,6 +1308,12 @@ export default function App() {
                                           VIP · {code}
                                         </span>
                                       )}
+                                      {lead.booked_slot && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/35">
+                                          <CalendarCheck className="w-2.5 h-2.5" />
+                                          Booked · {lead.booked_slot}
+                                        </span>
+                                      )}
                                     </div>
                                   </motion.button>
                                 );
@@ -1420,6 +1429,12 @@ export default function App() {
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-amber-500/15 text-amber-600 border border-amber-500/35">
                         <Award className="w-3 h-3" />
                         VIP · {drawerParsed.code}{drawerParsed.referrer ? ` (${drawerParsed.referrer})` : ""}
+                      </span>
+                    )}
+                    {drawerLead.consultations?.length > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/35">
+                        <CalendarCheck className="w-3 h-3" />
+                        Booked · {drawerLead.consultations[drawerLead.consultations.length - 1].preferred_slot}
                       </span>
                     )}
                   </div>
