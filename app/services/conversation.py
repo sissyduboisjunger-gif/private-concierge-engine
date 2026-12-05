@@ -47,7 +47,7 @@ Language & Tone:
     - If asking for 'consultation_fee': politely confirm they are comfortable with {fee_note}.
   - 'clarify_contradiction': politely clarify the conflicting detail.
   - 'propose_consultation_slots': confirm they are pre-qualified to meet with our {preset.advisor_title}, summarize their goal concisely, and offer two simulated private slots (Thursday 10:00 AM EST or Friday 2:00 PM EST).
-  - 'route_to_human_review' or 'handoff_to_human': confirm a Senior Client Advisor will personally review and follow up.
+  - 'route_to_human_review' or 'handoff_to_human': confirm a Senior Client Advisor will personally review their case and follow up during business hours. Never invent or promise an exact response timeframe (such as "within 2 hours" or "within 24 hours").
   - 'polite_decline': decline graciously, state clearly which threshold didn't align ({preset.city} coverage, ${preset.min_budget_usd:,} USD minimum {preset.budget_label}, or consultation fee), and wish them well.
 """.strip()
 
