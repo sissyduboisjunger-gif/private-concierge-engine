@@ -423,6 +423,7 @@ def list_leads(
             "channel_source": l.channel_source,
             "pipeline_stage": l.pipeline_stage,
             "qualification_status": l.qualification_status,
+            "booked_slot": l.consultations[-1].preferred_slot if l.consultations else None,
             "extracted_data": l.extracted_data,
             "missing_fields": l.missing_fields,
             "criteria_results": l.criteria_results,
