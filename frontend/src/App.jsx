@@ -599,7 +599,9 @@ export default function App() {
     return (
       l.full_name?.toLowerCase().includes(q) ||
       l.extracted_data?.location?.toLowerCase().includes(q) ||
-      l.extracted_data?.service_interest?.toLowerCase().includes(q)
+      l.extracted_data?.service_interest?.toLowerCase().includes(q) ||
+      l.qualification_status?.toLowerCase().includes(q) ||
+      l.booked_slot?.toLowerCase().includes(q)
     );
   });
 
@@ -1132,15 +1134,65 @@ const kpiMiniBars = [
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-                    <div className="relative flex-1 sm:w-64">
+                    <div className="relative flex-1 sm:w-72">
                       <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50" />
                       <input
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search client, service, city..."
-                        className={`w-full text-xs pl-9 pr-3.5 py-2 rounded-full outline-none ${theme.cardBg}`}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && searchQuery.trim() && filteredLeads.length > 0) {
+                            openLeadDrawer(filteredLeads[0].id);
+                          }
+                        }}
+                        placeholder="Search client, service, city, status..."
+                        className={`w-full text-xs pl-9 pr-8 py-2 rounded-full outline-none ${theme.cardBg}`}
                         style={inset3D}
                       />
+                      {searchQuery && (
+                        <button
+                          onClick={() => setSearchQuery("")}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100 cursor-pointer"
+                          title="Clear search"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {searchQuery.trim() && (
+                        <div
+                          className={`absolute left-0 right-0 top-full mt-2 rounded-2xl p-2 z-40 max-h-64 overflow-y-auto ${theme.cardBg}`}
+                          style={glowCard3D}
+                        >
+                          {filteredLeads.length === 0 ? (
+                            <div className={`text-xs px-3 py-2 ${theme.mutedText}`}>
+                              No matching clients for "{searchQuery}"
+                            </div>
+                          ) : (
+                            filteredLeads.map((lead) => {
+                              const { cleanName } = parseReferral(lead.full_name);
+                              return (
+                                <button
+                                  key={lead.id}
+                                  onClick={() => {
+                                    openLeadDrawer(lead.id);
+                                    setSearchQuery("");
+                                  }}
+                                  className="w-full text-left px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-xs hover:bg-white/10 cursor-pointer transition-colors"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="font-semibold truncate">{cleanName}</div>
+                                    <div className={`text-[10px] truncate ${theme.mutedText}`}>
+                                      {lead.extracted_data?.service_interest || lead.qualification_status}
+                                    </div>
+                                  </div>
+                                  <span className={`font-bold tabular-nums shrink-0 ${theme.accentText}`}>
+                                    {fmtMoney(lead.extracted_data?.budget_usd)}
+                                  </span>
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div
                       className={`inline-flex items-center p-1 rounded-full ${theme.cardBg}`}
