@@ -281,6 +281,7 @@ export default function App() {
   const [newReferrer, setNewReferrer] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [drawerLead, setDrawerLead] = useState(null);
+  const [chartTab, setChartTab] = useState("funnel");
   const [toast, setToast] = useState(null);
 
   const theme = THEMES[presetId] || THEMES.aurelia_clinic;
@@ -553,8 +554,8 @@ export default function App() {
       return acc;
     },
     []
-  ); 
-  const filteredLeads = leads.filter((l) => {
+  );
+const filteredLeads = leads.filter((l) => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -1056,16 +1057,58 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="space-y-6"
+                className="space-y-5"
               >
-                {/* 5 KPIs 3D + GRADIENTES */}
-                <div className="grid grid-cols-2 lg:grid-cols-5 gap-4" style={{ perspective: "1200px" }}>
+                {/* BENTO EXECUTIVE COMMAND BAR */}
+                <div
+                  className={`p-4 sm:p-5 border rounded-2xl flex flex-wrap items-center justify-between gap-4 relative overflow-hidden ${theme.cardBg}`}
+                  style={{
+                    ...card3D,
+                    backgroundImage: theme.isDark
+                      ? `radial-gradient(circle at 12% 0%, ${theme.accentHex}28, transparent 48%), linear-gradient(145deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.4) 100%)`
+                      : `radial-gradient(circle at 12% 0%, ${theme.accentHex}16, transparent 48%), linear-gradient(145deg, rgba(255,255,255,0.98) 0%, rgba(15,23,42,0.03) 100%)`,
+                  }}
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: theme.accentHex }} />
+                      <span className={`text-[10px] uppercase tracking-[0.2em] font-bold ${theme.accentText}`}>
+                        Executive Overview · {activePreset?.brand_name || "AURELIA"}
+                      </span>
+                    </div>
+                    <h3 className={`${theme.displayFont} text-xl sm:text-2xl font-semibold mt-0.5`}>
+                      {specialistTitle} Operations
+                    </h3>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:w-64">
+                      <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50" />
+                      <input
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search client, service, city..."
+                        className={`w-full text-xs pl-9 pr-3.5 py-2.5 border rounded-full outline-none ${theme.softBg}`}
+                        style={inset3D}
+                      />
+                    </div>
+                    <div
+                      className={`hidden md:flex items-center gap-2 px-3.5 py-2 border rounded-full text-xs font-medium ${theme.softBg}`}
+                      style={inset3D}
+                    >
+                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                      <span>{activePreset?.city || "Miami, FL"}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* BENTO ROW 1: 4 GLOWING KPI CARDS */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" style={{ perspective: "1200px" }}>
                   {[
-                    { label: "Total Inquiries", raw: totalInquiries, prefix: "", suffix: "", dec: 0, sub: "Inbound", icon: MessageSquare, pts: realSeries.map((r) => r.total) },
-                    { label: "Qualified Pipeline", raw: analytics?.qualified_pipeline_value_usd ?? 0, prefix: "$", suffix: "", dec: 0, sub: "Qualified", icon: TrendingUp, pts: realSeries.map((r) => r.pipeline) },
-                    { label: "Consultations", raw: preQualifiedCount, prefix: "", suffix: "", dec: 0, sub: "Pre-Qualified", icon: CalendarCheck, pts: realSeries.map((r) => r.consults) },
-                    { label: "Calendar Protected", raw: hoursSaved, prefix: "", suffix: "h", dec: 1, sub: "Hours Saved", icon: ShieldCheck, pts: realSeries.map((r) => r.hours) },
-                    { label: "Filtered Out", raw: filteredCount, prefix: "", suffix: "", dec: 0, sub: "Off-Criteria", icon: Filter, pts: realSeries.map((r) => r.filtered) },
+                    { label: "Total Inquiries", raw: totalInquiries, prefix: "", suffix: "", dec: 0, sub: `${filteredCount} filtered`, icon: MessageSquare, pts: realSeries.map((r) => r.total) },
+                    { label: "Qualified Pipeline", raw: analytics?.qualified_pipeline_value_usd ?? 0, prefix: "$", suffix: "", dec: 0, sub: "Qualified USD", icon: TrendingUp, pts: realSeries.map((r) => r.pipeline) },
+                    { label: "Consultations", raw: preQualifiedCount, prefix: "", suffix: "", dec: 0, sub: `${preQualifiedPct}% conversion`, icon: CalendarCheck, pts: realSeries.map((r) => r.consults) },
+                    { label: "Calendar Protected", raw: hoursSaved, prefix: "", suffix: "h", dec: 1, sub: "Saved this cycle", icon: ShieldCheck, pts: realSeries.map((r) => r.hours) },
                   ].map((kpi, idx) => {
                     const Icon = kpi.icon;
                     return (
@@ -1073,24 +1116,30 @@ export default function App() {
                         key={kpi.label}
                         initial={{ opacity: 0, y: 18 }}
                         animate={{ opacity: 1, y: 0 }}
-                        whileHover={{ y: -8, rotateX: 7, rotateY: -5, scale: 1.03 }}
+                        whileHover={{ y: -6, rotateX: 5, rotateY: -4, scale: 1.02 }}
+
                         transition={{ delay: idx * 0.04, duration: 0.28 }}
-                        className={`p-4 border overflow-hidden flex flex-col justify-between ${theme.cardBg} ${theme.radius}`}
-                        style={{ ...card3D, transformStyle: "preserve-3d" }}
+                        className={`p-5 border rounded-2xl overflow-hidden flex flex-col justify-between relative ${theme.cardBg}`}
+                        style={{
+                          ...card3D,
+                          transformStyle: "preserve-3d",
+                          backgroundImage: theme.isDark
+                            ? `radial-gradient(circle at 85% 15%, ${theme.accentHex}24, transparent 58%), linear-gradient(155deg, rgba(255,255,255,0.07) 0%, rgba(0,0,0,0.42) 100%)`
+                            : `radial-gradient(circle at 85% 15%, ${theme.accentHex}14, transparent 58%), linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(15,23,42,0.03) 100%)`,
+                        }}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className={`text-[10px] uppercase tracking-[0.14em] font-bold ${theme.mutedText}`}>
                             {kpi.label}
                           </span>
-                          <div className={`p-2 rounded-lg shrink-0 ${theme.accentBg}`} style={btn3D}>
+                          <div className={`p-2 rounded-xl shrink-0 ${theme.accentBg}`} style={btn3D}>
                             <Icon className="w-3.5 h-3.5" />
                           </div>
                         </div>
-                        <div className={`${theme.displayFont} text-2xl xl:text-3xl font-semibold mt-2.5 tabular-nums`}>
-
-<AnimatedNumber value={kpi.raw} prefix={kpi.prefix} suffix={kpi.suffix} decimals={kpi.dec} />
+                        <div className={`${theme.displayFont} text-2xl xl:text-3xl font-semibold mt-3 tabular-nums`}>
+                          <AnimatedNumber value={kpi.raw} prefix={kpi.prefix} suffix={kpi.suffix} decimals={kpi.dec} />
                         </div>
-                        <div className="flex items-center justify-between gap-2 mt-3">
+                        <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-inherit">
                           <span className={`text-[11px] font-semibold whitespace-nowrap ${theme.accentText}`}>
                             {kpi.sub}
                           </span>
@@ -1101,43 +1150,133 @@ export default function App() {
                   })}
                 </div>
 
-                {/* AGENDA PROTECTION & COMMERCIAL RULES 3D */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch" style={{ perspective: "1200px" }}>
+                {/* BENTO ROW 2: ASYMMETRIC 8/4 HERO ANALYTICS + EFFICIENCY GAUGE */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch" style={{ perspective: "1200px" }}>
                   <motion.div
-                    whileHover={{ y: -5, rotateX: 2.5, rotateY: 1.5 }}
-                    transition={{ duration: 0.25 }}
-                    className={`p-5 border flex flex-col justify-between ${theme.cardBg} ${theme.radius}`}
-                    style={{ ...card3D, transformStyle: "preserve-3d" }}
+                    whileHover={{ y: -3 }}
+                    className={`lg:col-span-8 p-5 sm:p-6 border rounded-2xl flex flex-col justify-between relative overflow-hidden ${theme.cardBg}`}
+                    style={{
+                      ...card3D,
+                      backgroundImage: theme.isDark
+                        ? `radial-gradient(circle at 50% 100%, ${theme.accentHex}1f, transparent 62%), linear-gradient(155deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.45) 100%)`
+                        : `radial-gradient(circle at 50% 100%, ${theme.accentHex}12, transparent 62%), linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(15,23,42,0.03) 100%)`,
+                    }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                      <div>
+                        <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
+                          {chartTab === "funnel" ? "Pipeline Opportunity Funnel (USD)" : "Inquiry Volume by Stage"}
+                        </div>
+                        <div className="text-xs font-medium mt-0.5 opacity-80">
+                          {chartTab === "funnel"
+                            ? "Live capital progression from inbound inquiry to qualified pipeline"
+                            : "Distribution across qualification, consultation, review, and filter"}
+                        </div>
+                      </div>
+
+                      <div className={`inline-flex p-1 rounded-full border ${theme.softBg}`} style={inset3D}>
+                        {[
+                          { id: "funnel", label: "Funnel (USD)" },
+                          { id: "stages", label: "By Stage" },
+                        ].map((tab) => {
+                          const active = chartTab === tab.id;
+                          return (
+                            <button
+                              key={tab.id}
+                              onClick={() => setChartTab(tab.id)}
+                              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                                active ? theme.accentBg : theme.mutedText
+                              }`}
+                              style={active ? btn3D : undefined}
+                            >
+                              {tab.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="h-64" style={{ filter: `drop-shadow(0 12px 18px ${theme.accentHex}2e)` }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        {chartTab === "funnel" ? (
+                          <AreaChart data={valueByStageData}>
+                            <defs>
+                              <linearGradient id="area3dGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor={theme.accentHex} stopOpacity={0.58} />
+                                <stop offset="65%" stopColor={theme.accentHex} stopOpacity={0.2} />
+                                <stop offset="100%" stopColor={theme.accentHex} stopOpacity={0.02} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.12} />
+                            <XAxis dataKey="stage" tick={{ fontSize: 11 }} />
+                            <YAxis tickFormatter={(v) => `$${Math.round(v / 1000)}k`} tick={{ fontSize: 11 }} />
+                            <Tooltip formatter={(v) => fmtMoney(v)} />
+                            <Area
+                              type="monotone"
+                              dataKey="value"
+                              stroke={theme.accentHex}
+                              fill="url(#area3dGrad)"
+                              strokeWidth={3}
+                              dot={{ r: 4.5, fill: theme.accentHex, stroke: "#ffffff", strokeWidth: 1.5 }}
+                              activeDot={{ r: 6.5, fill: theme.accentHex, stroke: "#ffffff", strokeWidth: 2 }}
+                            />
+                          </AreaChart>
+                        ) : (
+                          <BarChart data={stageChartData}>
+                            <defs>
+                              <linearGradient id="bar3dGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stopColor={theme.accentHex} stopOpacity={1} />
+                                <stop offset="55%" stopColor={theme.accentHex} stopOpacity={0.82} />
+                                <stop offset="100%" stopColor={theme.accentHex} stopOpacity={0.42} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.12} />
+                            <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                            <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                            <Tooltip />
+                            <Bar dataKey="count" fill="url(#bar3dGrad)" radius={[10, 10, 3, 3]} />
+                          </BarChart>
+                        )}
+                      </ResponsiveContainer>
+                    </div>
+                  </motion.div>
+
+                  <motion.div
+                    whileHover={{ y: -3 }}
+                    className={`lg:col-span-4 p-5 sm:p-6 border rounded-2xl flex flex-col justify-between relative overflow-hidden ${theme.cardBg}`}
+                    style={{
+                      ...card3D,
+                      backgroundImage: theme.isDark
+                        ? `radial-gradient(circle at 50% 55%, ${theme.accentHex}2b, transparent 60%), linear-gradient(155deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.48) 100%)`
+                        : `radial-gradient(circle at 50% 55%, ${theme.accentHex}16, transparent 60%), linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(15,23,42,0.03) 100%)`,
+                    }}
                   >
                     <div>
                       <div className={`text-[10px] uppercase tracking-[0.16em] font-bold mb-4 ${theme.mutedText}`}>
                         {presetId === "aurelia_clinic" ? "Clinical Agenda Protection" : "Executive Agenda Protection"}
                       </div>
-                      <div className="flex items-center gap-5">
+                      <div className="flex flex-col items-center text-center gap-3 py-2">
                         <AnimatedGauge pct={preQualifiedPct} color={theme.accentHex} isDark={theme.isDark} />
                         <div className="space-y-1">
                           <div className="text-sm font-semibold">
                             {preQualifiedCount} of {totalInquiries} {totalInquiries === 1 ? "inquiry" : "inquiries"} pre-qualified
                           </div>
                           <p className={`text-xs leading-relaxed ${theme.mutedText}`}>
-                            Automated triage filtered out {filteredCount} off-profile{" "}
+                            Filtered {filteredCount} off-profile{" "}
                             {filteredCount === 1 ? "inquiry" : "inquiries"}, protecting{" "}
-                            <strong className="font-semibold">{hoursSaved.toFixed(1)}h</strong> of{" "}
-                            {specialistTitle} calendar time.
+                            <strong className="font-semibold">{hoursSaved.toFixed(1)}h</strong> of {specialistTitle} time.
                           </p>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-inherit grid grid-cols-2 gap-4 text-xs">
-                      <div className={`p-3 border rounded-lg ${theme.softBg}`} style={inset3D}>
-                        <span className={`block ${theme.mutedText}`}>Ready-to-Book Value</span>
-                        <span className="font-semibold text-sm tabular-nums">
-                          {fmtMoney(readyToBookValue)}
-                        </span>
+                    <div className="mt-4 pt-4 border-t border-inherit grid grid-cols-2 gap-3 text-xs">
+                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
+                        <span className={`block text-[11px] ${theme.mutedText}`}>Ready-to-Book</span>
+                        <span className="font-semibold text-sm tabular-nums">{fmtMoney(readyToBookValue)}</span>
                       </div>
-                      <div className={`p-3 border rounded-lg ${theme.softBg}`} style={inset3D}>
-                        <span className={`block ${theme.mutedText}`}>Awaiting Human Review</span>
+                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
+                        <span className={`block text-[11px] ${theme.mutedText}`}>Human Review</span>
                         <span className="font-semibold text-sm">
                           {humanReviewCount === 0
                             ? "All clear"
@@ -1146,128 +1285,30 @@ export default function App() {
                       </div>
                     </div>
                   </motion.div>
-
-                  <motion.div
-                    whileHover={{ y: -5, rotateX: 2.5, rotateY: -1.5 }}
-                    transition={{ duration: 0.25 }}
-                    className={`p-5 border flex flex-col justify-between ${theme.cardBg} ${theme.radius}`}
-                    style={{ ...card3D, transformStyle: "preserve-3d" }}
-                  >
-                    <div className={`text-[10px] uppercase tracking-[0.16em] font-bold mb-4 ${theme.mutedText}`}>
-                      Active Commercial Rules
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div className={`p-3 border rounded-lg ${theme.softBg}`} style={inset3D}>
-                        <span className={`block ${theme.mutedText}`}>Minimum {activePreset?.budget_label || "Budget"}</span>
-                        <span className="font-semibold text-sm">{fmtMoney(activePreset?.min_budget_usd)}</span>
-                      </div>
-                      <div className={`p-3 border rounded-lg ${theme.softBg}`} style={inset3D}>
-                        <span className={`block ${theme.mutedText}`}>Consultation Retainer</span>
-                        <span className="font-semibold text-sm">
-                          {activePreset?.consultation_fee_usd > 0 ? fmtMoney(activePreset.consultation_fee_usd) : "Waived"}
-                        </span>
-                      </div>
-                      <div className={`p-3 border rounded-lg ${theme.softBg}`} style={inset3D}>
-                        <span className={`block ${theme.mutedText}`}>Decision Authority</span>
-                        <span className="font-semibold text-sm">Required</span>
-                      </div>
-                      <div className={`p-3 border rounded-lg ${theme.softBg}`} style={inset3D}>
-                        <span className={`block ${theme.mutedText}`}>Assigned Specialist</span>
-                        <span className="font-semibold text-sm">{specialistTitle}</span>
-                      </div>
-                    </div>
-                  </motion.div>
                 </div>
 
-                {/* CHARTS 3D */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                  <motion.div
-                    whileHover={{ y: -4 }}
-                    className={`p-5 border ${theme.cardBg} ${theme.radius}`}
-                    style={card3D}
-                  >
-                    <div className={`text-[10px] uppercase tracking-[0.16em] font-bold mb-4 ${theme.mutedText}`}>
-                      Inquiry Volume by Stage
-                    </div>
-                    <div className="h-56" style={{ filter: `drop-shadow(0 10px 14px ${theme.accentHex}28)` }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={stageChartData}>
-                          <defs>
-                            <linearGradient id="bar3dGrad" x1="0" y1="0" x2="1" y2="1">
-                              <stop offset="0%" stopColor={theme.accentHex} stopOpacity={1} />
-                              <stop offset="55%" stopColor={theme.accentHex} stopOpacity={0.82} />
-                              <stop offset="100%" stopColor={theme.accentHex} stopOpacity={0.42} />
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                          <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                          <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                          <Tooltip />
-                          <Bar dataKey="count" fill="url(#bar3dGrad)" radius={[8, 8, 2, 2]} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </motion.div>
-
-                  <motion.div
-                    whileHover={{ y: -4 }}
-                    className={`p-5 border ${theme.cardBg} ${theme.radius}`}
-                    style={card3D}
-                  >
-                    <div className={`text-[10px] uppercase tracking-[0.16em] font-bold mb-4 ${theme.mutedText}`}>
-                      Pipeline Opportunity Funnel (USD)
-                    </div>
-                    <div className="h-56" style={{ filter: `drop-shadow(0 10px 14px ${theme.accentHex}26)` }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={valueByStageData}>
-                          <defs>
-                            <linearGradient id="area3dGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor={theme.accentHex} stopOpacity={0.55} />
-                              <stop offset="60%" stopColor={theme.accentHex} stopOpacity={0.22} />
-                              <stop offset="100%" stopColor={theme.accentHex} stopOpacity={0.02} />
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                          <XAxis dataKey="stage" tick={{ fontSize: 11 }} />
-                          <YAxis tickFormatter={(v) => `$${Math.round(v / 1000)}k`} tick={{ fontSize: 11 }} />
-                          <Tooltip formatter={(v) => fmtMoney(v)} />
-                          <Area
-                            type="monotone"
-                            dataKey="value"
-                            stroke={theme.accentHex}
-                            fill="url(#area3dGrad)"
-                            strokeWidth={3}
-                          />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </motion.div>
-                </div>
-
-                {/* PIPELINE KANBAN 3D & SEARCH */}
-                <div className={`p-5 border space-y-4 ${theme.cardBg} ${theme.radius}`} style={card3D}>
+                {/* BENTO ROW 3: CLIENT PIPELINE KANBAN */}
+                <div className={`p-5 sm:p-6 border rounded-2xl space-y-4 ${theme.cardBg}`} style={card3D}>
                   <div className="flex flex-wrap justify-between items-center gap-3">
-                    <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
-                      Client Pipeline
+                    <div>
+                      <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
+                        Client Pipeline
+                      </div>
+                      <p className={`text-xs mt-0.5 ${theme.mutedText}`}>
+                        Select any client card to inspect contact details, qualification criteria, and transcript.
+                      </p>
                     </div>
-                    <div className="relative w-full sm:w-64">
-                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
-                      <input
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search client, service, city..."
-                        className={`w-full text-xs pl-8 pr-3 py-2 border rounded-lg outline-none ${theme.softBg}`}
-                        style={inset3D}
-                      />
-                    </div>
+                    <span className={`text-[11px] font-semibold px-3 py-1 rounded-full border ${theme.softBg}`} style={inset3D}>
+                      {filteredLeads.length} {filteredLeads.length === 1 ? "client" : "clients"}
+                    </span>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4" style={{ perspective: "1000px" }}>
                     {kanbanColumns.map((col) => {
                       const colLeads = filteredLeads.filter((l) => l.pipeline_stage === col.key);
                       return (
-                        <div key={col.key} className={`p-3 border rounded-xl space-y-2.5 ${theme.softBg}`} style={inset3D}>
-                          <div className="flex items-center justify-between text-xs font-semibold">
+                        <div key={col.key} className={`p-3 border rounded-2xl space-y-2.5 ${theme.softBg}`} style={inset3D}>
+                          <div className="flex items-center justify-between text-xs font-semibold px-1">
                             <span>{col.title}</span>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] border ${theme.cardBg}`}>
                               {colLeads.length}
@@ -1287,7 +1328,7 @@ export default function App() {
                                     whileHover={{ y: -5, rotateX: 4, scale: 1.02 }}
                                     whileTap={{ scale: 0.98 }}
                                     onClick={() => openLeadDrawer(lead.id)}
-                                    className={`w-full text-left p-3 border rounded-lg cursor-pointer ${theme.cardBg}`}
+                                    className={`w-full text-left p-3.5 border rounded-xl cursor-pointer ${theme.cardBg}`}
                                     style={{
                                       borderLeft: `3px solid ${theme.accentHex}`,
                                       backgroundImage: theme.isDark
@@ -1307,7 +1348,7 @@ export default function App() {
                                     <div className={`text-[11px] truncate ${theme.mutedText}`}>
                                       {lead.extracted_data?.service_interest || "Inquiry in progress"}
                                     </div>
-                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                                       <StatusBadge status={lead.qualification_status} />
                                       {code && (
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full bg-amber-500/15 text-amber-600 border border-amber-500/35">
@@ -1333,63 +1374,91 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* VIP MEMBER INVITATIONS 3D */}
-                <div className={`p-5 border space-y-4 ${theme.cardBg} ${theme.radius}`} style={card3D}>
-                  <div className="flex flex-wrap justify-between items-center gap-3">
-                    <div>
-                      <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
-                        VIP Member Invitations
-                      </div>
-                      <p className={`text-xs mt-0.5 ${theme.mutedText}`}>
-                        Generate trackable referral codes for existing premium clients.
-                      </p>
+                {/* BENTO ROW 4: COMMERCIAL RULES + VIP MEMBER INVITATIONS */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                  <div className={`lg:col-span-5 p-5 sm:p-6 border rounded-2xl flex flex-col justify-between ${theme.cardBg}`} style={card3D}>
+                    <div className={`text-[10px] uppercase tracking-[0.16em] font-bold mb-4 ${theme.mutedText}`}>
+                      Active Commercial Rules
                     </div>
-                    <form onSubmit={generateInvite} className="flex flex-wrap items-center gap-2">
-                      <input
-                        value={newReferrer}
-                        onChange={(e) => setNewReferrer(e.target.value)}
-                        placeholder="VIP Client Name (e.g. Claire Vance)"
-                        className={`text-xs px-3 py-2 border rounded-lg outline-none w-56 ${theme.softBg}`}
-                        style={inset3D}
-                      />
-                      <button
-                        type="submit"
-                        className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer ${theme.accentBg}`}
-                        style={btn3D}
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Generate Invite
-                      </button>
-                    </form>
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
+                        <span className={`block ${theme.mutedText}`}>Minimum {activePreset?.budget_label || "Budget"}</span>
+                        <span className="font-semibold text-sm">{fmtMoney(activePreset?.min_budget_usd)}</span>
+                      </div>
+                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
+                        <span className={`block ${theme.mutedText}`}>Consultation Retainer</span>
+                        <span className="font-semibold text-sm">
+                          {activePreset?.consultation_fee_usd > 0 ? fmtMoney(activePreset.consultation_fee_usd) : "Waived"}
+                        </span>
+                      </div>
+                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
+                        <span className={`block ${theme.mutedText}`}>Decision Authority</span>
+                        <span className="font-semibold text-sm">Required</span>
+                      </div>
+                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
+                        <span className={`block ${theme.mutedText}`}>Assigned Specialist</span>
+                        <span className="font-semibold text-sm">{specialistTitle}</span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {invites.map((inv) => (
-                      <div
-                        key={inv.id}
-                        className={`p-3 border rounded-lg flex items-center justify-between gap-2 ${theme.softBg}`}
-                        style={inset3D}
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold font-mono-code tracking-wider">
-                            {inv.code}
-                          </div>
-                          <div className={`text-[11px] truncate ${theme.mutedText}`}>
-                            Referred by {inv.referrer_name} · {inv.uses_count} {inv.uses_count === 1 ? "use" : "uses"}
-                          </div>
+                  <div className={`lg:col-span-7 p-5 sm:p-6 border rounded-2xl space-y-4 ${theme.cardBg}`} style={card3D}>
+                    <div className="flex flex-wrap justify-between items-center gap-3">
+                      <div>
+                        <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
+                          VIP Member Invitations
                         </div>
-                        <button
-                          onClick={() => {
-                            navigator.clipboard?.writeText(inv.code);
-                            notify(`Copied ${inv.code}`);
-                          }}
-                          className={`p-1.5 border rounded-md cursor-pointer shrink-0 ${theme.cardBg}`}
-                          title="Copy code"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
+                        <p className={`text-xs mt-0.5 ${theme.mutedText}`}>
+                          Generate trackable referral codes for existing premium clients.
+                        </p>
                       </div>
-                    ))}
+                      <form onSubmit={generateInvite} className="flex flex-wrap items-center gap-2">
+                        <input
+                          value={newReferrer}
+                          onChange={(e) => setNewReferrer(e.target.value)}
+                          placeholder="VIP Client Name (e.g. Claire Vance)"
+                          className={`text-xs px-3 py-2 border rounded-xl outline-none w-52 ${theme.softBg}`}
+                          style={inset3D}
+                        />
+                        <button
+                          type="submit"
+                          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer ${theme.accentBg}`}
+                          style={btn3D}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Generate Invite
+                        </button>
+                      </form>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {invites.map((inv) => (
+                        <div
+                          key={inv.id}
+                          className={`p-3 border rounded-xl flex items-center justify-between gap-2 ${theme.softBg}`}
+                          style={inset3D}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold font-mono-code tracking-wider">
+                              {inv.code}
+                            </div>
+                            <div className={`text-[11px] truncate ${theme.mutedText}`}>
+                              Referred by {inv.referrer_name} · {inv.uses_count} {inv.uses_count === 1 ? "use" : "uses"}
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard?.writeText(inv.code);
+                              notify(`Copied ${inv.code}`);
+                            }}
+                            className={`p-1.5 border rounded-lg cursor-pointer shrink-0 ${theme.cardBg}`}
+                            title="Copy code"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </motion.section>
@@ -1584,5 +1653,3 @@ export default function App() {
     </div>
   );
 }
-                          
-                       
