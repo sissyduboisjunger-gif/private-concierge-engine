@@ -28,6 +28,9 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -572,6 +575,13 @@ const filteredLeads = leads.filter((l) => {
     { name: "Filtered Out", count: st.closed_not_a_fit || 0 },
   ];
 
+  const pieData = [
+    { name: "Qualified", value: st.consultation_pending || 0, color: theme.accentHex },
+    { name: "Qualifying", value: st.in_qualification || 0, color: "#f59e0b" },
+    { name: "Review", value: st.human_review || 0, color: "#3b82f6" },
+    { name: "Filtered", value: st.closed_not_a_fit || 0, color: "#f43f5e" },
+  ].filter((d) => d.value > 0);
+
   const valueByStageData = [
     {
       stage: "Inbound",
@@ -1057,238 +1067,364 @@ const filteredLeads = leads.filter((l) => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="space-y-5"
+                className="space-y-4"
               >
-                {/* BENTO EXECUTIVE COMMAND BAR */}
+                {/* BENTO EXECUTIVE HEADER BAR */}
                 <div
-                  className={`p-4 sm:p-5 border rounded-2xl flex flex-wrap items-center justify-between gap-4 relative overflow-hidden ${theme.cardBg}`}
-                  style={{
-                    ...card3D,
-                    backgroundImage: theme.isDark
-                      ? `radial-gradient(circle at 12% 0%, ${theme.accentHex}28, transparent 48%), linear-gradient(145deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.4) 100%)`
-                      : `radial-gradient(circle at 12% 0%, ${theme.accentHex}16, transparent 48%), linear-gradient(145deg, rgba(255,255,255,0.98) 0%, rgba(15,23,42,0.03) 100%)`,
-                  }}
+                  className={`p-4 border rounded-2xl flex flex-wrap items-center justify-between gap-3 ${theme.cardBg}`}
+                  style={card3D}
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: theme.accentHex }} />
-                      <span className={`text-[10px] uppercase tracking-[0.2em] font-bold ${theme.accentText}`}>
-                        Executive Overview · {activePreset?.brand_name || "AURELIA"}
-                      </span>
+                  <div className="flex items-center gap-3">
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${theme.accentBg}`} style={btn3D}>
+                      <LayoutDashboard className="w-4 h-4" />
                     </div>
-                    <h3 className={`${theme.displayFont} text-xl sm:text-2xl font-semibold mt-0.5`}>
-                      {specialistTitle} Operations
-                    </h3>
+                    <div>
+                      <div className={`text-[10px] uppercase tracking-[0.2em] font-bold ${theme.accentText}`}>
+                        {activePreset?.brand_name || "AURELIA"} · Executive Operations
+                      </div>
+                      <h3 className={`${theme.displayFont} text-lg sm:text-xl font-semibold leading-tight`}>
+                        {specialistTitle} Command Center
+                      </h3>
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                  <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
                     <div className="relative flex-1 sm:w-64">
                       <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50" />
                       <input
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search client, service, city..."
-                        className={`w-full text-xs pl-9 pr-3.5 py-2.5 border rounded-full outline-none ${theme.softBg}`}
+                        className={`w-full text-xs pl-9 pr-3.5 py-2 border rounded-full outline-none ${theme.softBg}`}
                         style={inset3D}
                       />
                     </div>
-                    <div
-                      className={`hidden md:flex items-center gap-2 px-3.5 py-2 border rounded-full text-xs font-medium ${theme.softBg}`}
-                      style={inset3D}
-                    >
-                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                      <span>{activePreset?.city || "Miami, FL"}</span>
+                    <div className={`px-3 py-2 border rounded-full text-[11px] font-semibold ${theme.softBg}`} style={inset3D}>
+                      {totalInquiries} Active · {activePreset?.city || "Miami, FL"}
                     </div>
                   </div>
                 </div>
 
-                {/* BENTO ROW 1: 4 GLOWING KPI CARDS */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" style={{ perspective: "1200px" }}>
+                {/* BENTO ROW 1: 4 DENSE KPI CARDS WITH MINI BAR + SPARKLINE */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5" style={{ perspective: "1200px" }}>
                   {[
-                    { label: "Total Inquiries", raw: totalInquiries, prefix: "", suffix: "", dec: 0, sub: `${filteredCount} filtered`, icon: MessageSquare, pts: realSeries.map((r) => r.total) },
-                    { label: "Qualified Pipeline", raw: analytics?.qualified_pipeline_value_usd ?? 0, prefix: "$", suffix: "", dec: 0, sub: "Qualified USD", icon: TrendingUp, pts: realSeries.map((r) => r.pipeline) },
-                    { label: "Consultations", raw: preQualifiedCount, prefix: "", suffix: "", dec: 0, sub: `${preQualifiedPct}% conversion`, icon: CalendarCheck, pts: realSeries.map((r) => r.consults) },
-                    { label: "Calendar Protected", raw: hoursSaved, prefix: "", suffix: "h", dec: 1, sub: "Saved this cycle", icon: ShieldCheck, pts: realSeries.map((r) => r.hours) },
+                    { label: "Total Inquiries", raw: totalInquiries, prefix: "", suffix: "", dec: 0, badge: `${filteredCount} filtered`, icon: MessageSquare, pts: realSeries.map((r) => r.total) },
+                    { label: "Qualified Pipeline", raw: analytics?.qualified_pipeline_value_usd ?? 0, prefix: "$", suffix: "", dec: 0, badge: "Qualified", icon: TrendingUp, pts: realSeries.map((r) => r.pipeline) },
+                    { label: "Consultations", raw: preQualifiedCount, prefix: "", suffix: "", dec: 0, badge: `${preQualifiedPct}% rate`, icon: CalendarCheck, pts: realSeries.map((r) => r.consults) },
+                    { label: "Calendar Protected", raw: hoursSaved, prefix: "", suffix: "h", dec: 1, badge: "Saved", icon: ShieldCheck, pts: realSeries.map((r) => r.hours) },
                   ].map((kpi, idx) => {
                     const Icon = kpi.icon;
+                    const miniBars = stageChartData.map((d) => Math.max(d.count, 1));
+                    const maxBar = Math.max(...miniBars, 1);
                     return (
                       <motion.div
                         key={kpi.label}
-                        initial={{ opacity: 0, y: 18 }}
+                        initial={{ opacity: 0, y: 14 }}
                         animate={{ opacity: 1, y: 0 }}
-                        whileHover={{ y: -6, rotateX: 5, rotateY: -4, scale: 1.02 }}
-
-                        transition={{ delay: idx * 0.04, duration: 0.28 }}
-                        className={`p-5 border rounded-2xl overflow-hidden flex flex-col justify-between relative ${theme.cardBg}`}
+                        whileHover={{ y: -5, rotateX: 4, rotateY: -3, scale: 1.02 }}
+                        transition={{ delay: idx * 0.04, duration: 0.25 }}
+                        className={`p-4 border rounded-2xl flex flex-col justify-between relative overflow-hidden ${theme.cardBg}`}
                         style={{
                           ...card3D,
                           transformStyle: "preserve-3d",
                           backgroundImage: theme.isDark
-                            ? `radial-gradient(circle at 85% 15%, ${theme.accentHex}24, transparent 58%), linear-gradient(155deg, rgba(255,255,255,0.07) 0%, rgba(0,0,0,0.42) 100%)`
-                            : `radial-gradient(circle at 85% 15%, ${theme.accentHex}14, transparent 58%), linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(15,23,42,0.03) 100%)`,
+                            ? `radial-gradient(circle at 90% 10%, ${theme.accentHex}26, transparent 58%), linear-gradient(155deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.45) 100%)`
+                            : `radial-gradient(circle at 90% 10%, ${theme.accentHex}14, transparent 58%), linear-gradient(155deg, #ffffff 0%, rgba(15,23,42,0.03) 100%)`,
                         }}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className={`text-[10px] uppercase tracking-[0.14em] font-bold ${theme.mutedText}`}>
                             {kpi.label}
                           </span>
-                          <div className={`p-2 rounded-xl shrink-0 ${theme.accentBg}`} style={btn3D}>
+                          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${theme.softBg}`}>
+                            {kpi.badge}
+                          </span>
+                        </div>
+
+                        <div className="flex items-end justify-between gap-2 mt-2.5">
+                          <div className={`${theme.displayFont} text-2xl xl:text-3xl font-semibold tabular-nums leading-none`}>
+                            <AnimatedNumber value={kpi.raw} prefix={kpi.prefix} suffix={kpi.suffix} decimals={kpi.dec} />
+                          </div>
+                          <div className={`p-1.5 rounded-lg shrink-0 ${theme.accentBg}`} style={btn3D}>
                             <Icon className="w-3.5 h-3.5" />
                           </div>
                         </div>
-                        <div className={`${theme.displayFont} text-2xl xl:text-3xl font-semibold mt-3 tabular-nums`}>
-                          <AnimatedNumber value={kpi.raw} prefix={kpi.prefix} suffix={kpi.suffix} decimals={kpi.dec} />
-                        </div>
-                        <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-inherit">
-                          <span className={`text-[11px] font-semibold whitespace-nowrap ${theme.accentText}`}>
-                            {kpi.sub}
-                          </span>
+
+                        <div className="flex items-end justify-between gap-2 mt-3 pt-2 border-t border-inherit">
+                          <div className="flex items-end gap-1 h-4">
+                            {miniBars.map((val, bIdx) => (
+                              <span
+                                key={bIdx}
+                                className="w-1.5 rounded-t-sm"
+                                style={{
+                                  height: `${Math.max(25, Math.round((val / maxBar) * 100))}%`,
+                                  backgroundColor: theme.accentHex,
+                                  opacity: bIdx === idx ? 1 : 0.4,
+                                }}
+                              />
+                            ))}
+                          </div>
                           <MiniSparkline color={theme.accentHex} points={kpi.pts} />
                         </div>
                       </motion.div>
                     );
                   })}
                 </div>
-
-                {/* BENTO ROW 2: ASYMMETRIC 8/4 HERO ANALYTICS + EFFICIENCY GAUGE */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch" style={{ perspective: "1200px" }}>
-                  <motion.div
-                    whileHover={{ y: -3 }}
-                    className={`lg:col-span-8 p-5 sm:p-6 border rounded-2xl flex flex-col justify-between relative overflow-hidden ${theme.cardBg}`}
+                {/* BENTO ROW 2: DENSE 3-COLUMN ANALYTICS MOSAIC (4 / 4 / 4) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+                  {/* COL 1: CAPITAL & COMMERCIAL RULES */}
+                  <div
+                    className={`lg:col-span-4 p-4 sm:p-5 border rounded-2xl flex flex-col justify-between ${theme.cardBg}`}
                     style={{
                       ...card3D,
                       backgroundImage: theme.isDark
-                        ? `radial-gradient(circle at 50% 100%, ${theme.accentHex}1f, transparent 62%), linear-gradient(155deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.45) 100%)`
-                        : `radial-gradient(circle at 50% 100%, ${theme.accentHex}12, transparent 62%), linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(15,23,42,0.03) 100%)`,
+                        ? `radial-gradient(circle at 15% 15%, ${theme.accentHex}22, transparent 58%), linear-gradient(155deg, rgba(255,255,255,0.05) 0%, rgba(0,0,0,0.45) 100%)`
+                        : `radial-gradient(circle at 15% 15%, ${theme.accentHex}12, transparent 58%), linear-gradient(155deg, #ffffff 0%, rgba(15,23,42,0.03) 100%)`,
                     }}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                      <div>
-                        <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
-                          {chartTab === "funnel" ? "Pipeline Opportunity Funnel (USD)" : "Inquiry Volume by Stage"}
-                        </div>
-                        <div className="text-xs font-medium mt-0.5 opacity-80">
-                          {chartTab === "funnel"
-                            ? "Live capital progression from inbound inquiry to qualified pipeline"
-                            : "Distribution across qualification, consultation, review, and filter"}
-                        </div>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
+                          Ready-to-Book Value
+                        </span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${theme.accentBg}`}>
+                          Active Rules
+                        </span>
+                      </div>
+                      <div className={`${theme.displayFont} text-3xl font-semibold mt-1.5 tabular-nums`}>
+                        {fmtMoney(readyToBookValue)}
                       </div>
 
-                      <div className={`inline-flex p-1 rounded-full border ${theme.softBg}`} style={inset3D}>
-                        {[
-                          { id: "funnel", label: "Funnel (USD)" },
-                          { id: "stages", label: "By Stage" },
-                        ].map((tab) => {
-                          const active = chartTab === tab.id;
+                      <div className="mt-3 space-y-1">
+                        <div className="flex justify-between text-[11px]">
+                          <span className={theme.mutedText}>Qualification Progress</span>
+                          <span className="font-semibold tabular-nums">{preQualifiedPct}%</span>
+                        </div>
+                        <div className={`h-2 rounded-full overflow-hidden ${theme.softBg}`} style={inset3D}>
+                          <div
+                            className="h-full rounded-full transition-all duration-700"
+                            style={{ width: `${Math.max(preQualifiedPct, 6)}%`, backgroundColor: theme.accentHex }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 mt-4 text-[11px]">
+                      <div className={`p-2.5 border rounded-xl ${theme.softBg}`} style={inset3D}>
+                        <span className={`block text-[10px] ${theme.mutedText}`}>Min {activePreset?.budget_label || "Budget"}</span>
+                        <span className="font-semibold text-xs">{fmtMoney(activePreset?.min_budget_usd)}</span>
+                      </div>
+                      <div className={`p-2.5 border rounded-xl ${theme.softBg}`} style={inset3D}>
+                        <span className={`block text-[10px] ${theme.mutedText}`}>Retainer</span>
+                        <span className="font-semibold text-xs">
+                          {activePreset?.consultation_fee_usd > 0 ? fmtMoney(activePreset.consultation_fee_usd) : "Waived"}
+                        </span>
+                      </div>
+                      <div className={`p-2.5 border rounded-xl ${theme.softBg}`} style={inset3D}>
+                        <span className={`block text-[10px] ${theme.mutedText}`}>Human Review</span>
+                        <span className="font-semibold text-xs">
+                          {humanReviewCount === 0 ? "All clear" : `${humanReviewCount} pending`}
+                        </span>
+                      </div>
+                      <div className={`p-2.5 border rounded-xl ${theme.softBg}`} style={inset3D}>
+                        <span className={`block text-[10px] ${theme.mutedText}`}>Authority</span>
+                        <span className="font-semibold text-xs">Required</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* COL 2: STACKED SEGMENTED METER + QUALIFICATION DONUT */}
+                  <div className="lg:col-span-4 flex flex-col gap-3.5">
+                    <div className={`p-4 border rounded-2xl ${theme.cardBg}`} style={card3D}>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
+                          Agenda Efficiency
+                        </span>
+                        <span className={`text-xs font-bold tabular-nums ${theme.accentText}`}>
+                          {hoursSaved.toFixed(1)}h saved
+                        </span>
+                      </div>
+                      <div className="text-xs font-semibold mb-2.5">
+                        {preQualifiedCount} of {totalInquiries} {totalInquiries === 1 ? "inquiry" : "inquiries"} pre-qualified
+                      </div>
+                      <div className="flex items-center gap-1 h-5">
+                        {Array.from({ length: 24 }).map((_, i) => {
+                          const active = i < Math.max(2, Math.round((preQualifiedPct / 100) * 24));
                           return (
-                            <button
-                              key={tab.id}
-                              onClick={() => setChartTab(tab.id)}
-                              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
-                                active ? theme.accentBg : theme.mutedText
-                              }`}
-                              style={active ? btn3D : undefined}
-                            >
-                              {tab.label}
-                            </button>
+                            <span
+                              key={i}
+                              className="flex-1 h-full rounded-sm transition-all"
+                              style={{
+                                backgroundColor: active ? theme.accentHex : "currentColor",
+                                opacity: active ? 0.95 : 0.12,
+                              }}
+                            />
                           );
                         })}
                       </div>
                     </div>
 
-                    <div className="h-64" style={{ filter: `drop-shadow(0 12px 18px ${theme.accentHex}2e)` }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        {chartTab === "funnel" ? (
-                          <AreaChart data={valueByStageData}>
-                            <defs>
-                              <linearGradient id="area3dGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor={theme.accentHex} stopOpacity={0.58} />
-                                <stop offset="65%" stopColor={theme.accentHex} stopOpacity={0.2} />
-                                <stop offset="100%" stopColor={theme.accentHex} stopOpacity={0.02} />
-                              </linearGradient>
-                            </defs>
-                            <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.12} />
-                            <XAxis dataKey="stage" tick={{ fontSize: 11 }} />
-                            <YAxis tickFormatter={(v) => `$${Math.round(v / 1000)}k`} tick={{ fontSize: 11 }} />
-                            <Tooltip formatter={(v) => fmtMoney(v)} />
-                            <Area
-                              type="monotone"
+                    <div className={`p-4 border rounded-2xl flex-1 flex items-center justify-between gap-3 ${theme.cardBg}`} style={card3D}>
+                      <div className="w-28 h-28 shrink-0">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={pieData.length > 0 ? pieData : [{ name: "Empty", value: 1, color: theme.accentHex }]}
                               dataKey="value"
-                              stroke={theme.accentHex}
-                              fill="url(#area3dGrad)"
-                              strokeWidth={3}
-                              dot={{ r: 4.5, fill: theme.accentHex, stroke: "#ffffff", strokeWidth: 1.5 }}
-                              activeDot={{ r: 6.5, fill: theme.accentHex, stroke: "#ffffff", strokeWidth: 2 }}
-                            />
-                          </AreaChart>
-                        ) : (
-                          <BarChart data={stageChartData}>
-                            <defs>
-                              <linearGradient id="bar3dGrad" x1="0" y1="0" x2="1" y2="1">
-                                <stop offset="0%" stopColor={theme.accentHex} stopOpacity={1} />
-                                <stop offset="55%" stopColor={theme.accentHex} stopOpacity={0.82} />
-                                <stop offset="100%" stopColor={theme.accentHex} stopOpacity={0.42} />
-                              </linearGradient>
-                            </defs>
-                            <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.12} />
-                            <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                            <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                              innerRadius={28}
+                              outerRadius={46}
+                              paddingAngle={3}
+                              stroke="none"
+                            >
+                              {(pieData.length > 0 ? pieData : [{ color: theme.accentHex }]).map((entry, idx) => (
+                                <Cell key={idx} fill={entry.color} />
+                              ))}
+                            </Pie>
                             <Tooltip />
-                            <Bar dataKey="count" fill="url(#bar3dGrad)" radius={[10, 10, 3, 3]} />
-                          </BarChart>
-                        )}
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div className="flex-1 space-y-1.5 text-[11px]">
+                        <div className={`text-[10px] uppercase tracking-[0.14em] font-bold ${theme.mutedText}`}>
+                          Qualification Mix
+                        </div>
+                        {pieData.map((d) => (
+                          <div key={d.name} className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: d.color }} />
+                              <span>{d.name}</span>
+                            </span>
+                            <span className="font-semibold tabular-nums">{d.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* COL 3: INQUIRY VOLUME BY STAGE BAR CHART */}
+                  <div
+                    className={`lg:col-span-4 p-4 sm:p-5 border rounded-2xl flex flex-col justify-between ${theme.cardBg}`}
+                    style={card3D}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
+                        Inquiry Volume by Stage
+                      </span>
+                      <span className={`text-[10px] font-semibold ${theme.accentText}`}>Live Counts</span>
+                    </div>
+                    <div className="h-48" style={{ filter: `drop-shadow(0 10px 14px ${theme.accentHex}28)` }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={stageChartData}>
+                          <defs>
+                            <linearGradient id="bar3dGrad" x1="0" y1="0" x2="1" y2="1">
+                              <stop offset="0%" stopColor={theme.accentHex} stopOpacity={1} />
+                              <stop offset="55%" stopColor={theme.accentHex} stopOpacity={0.82} />
+                              <stop offset="100%" stopColor={theme.accentHex} stopOpacity={0.42} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.14} />
+                          <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                          <YAxis allowDecimals={false} tick={{ fontSize: 10 }} width={24} />
+                          <Tooltip />
+                          <Bar dataKey="count" fill="url(#bar3dGrad)" radius={[8, 8, 2, 2]} />
+                        </BarChart>
                       </ResponsiveContainer>
                     </div>
-                  </motion.div>
+                  </div>
+                </div>
 
-                  <motion.div
-                    whileHover={{ y: -3 }}
-                    className={`lg:col-span-4 p-5 sm:p-6 border rounded-2xl flex flex-col justify-between relative overflow-hidden ${theme.cardBg}`}
+                {/* BENTO ROW 3: WIDE OPPORTUNITY FUNNEL (8) + RECENT INQUIRIES FEED (4) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+                  <div
+                    className={`lg:col-span-8 p-4 sm:p-5 border rounded-2xl flex flex-col justify-between ${theme.cardBg}`}
                     style={{
                       ...card3D,
                       backgroundImage: theme.isDark
-                        ? `radial-gradient(circle at 50% 55%, ${theme.accentHex}2b, transparent 60%), linear-gradient(155deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.48) 100%)`
-                        : `radial-gradient(circle at 50% 55%, ${theme.accentHex}16, transparent 60%), linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(15,23,42,0.03) 100%)`,
+                        ? `radial-gradient(circle at 50% 100%, ${theme.accentHex}1c, transparent 65%), linear-gradient(155deg, rgba(255,255,255,0.05) 0%, rgba(0,0,0,0.45) 100%)`
+                        : `radial-gradient(circle at 50% 100%, ${theme.accentHex}10, transparent 65%), linear-gradient(155deg, #ffffff 0%, rgba(15,23,42,0.03) 100%)`,
                     }}
                   >
-                    <div>
-                      <div className={`text-[10px] uppercase tracking-[0.16em] font-bold mb-4 ${theme.mutedText}`}>
-                        {presetId === "aurelia_clinic" ? "Clinical Agenda Protection" : "Executive Agenda Protection"}
-                      </div>
-                      <div className="flex flex-col items-center text-center gap-3 py-2">
-                        <AnimatedGauge pct={preQualifiedPct} color={theme.accentHex} isDark={theme.isDark} />
-                        <div className="space-y-1">
-                          <div className="text-sm font-semibold">
-                            {preQualifiedCount} of {totalInquiries} {totalInquiries === 1 ? "inquiry" : "inquiries"} pre-qualified
-                          </div>
-                          <p className={`text-xs leading-relaxed ${theme.mutedText}`}>
-                            Filtered {filteredCount} off-profile{" "}
-                            {filteredCount === 1 ? "inquiry" : "inquiries"}, protecting{" "}
-                            <strong className="font-semibold">{hoursSaved.toFixed(1)}h</strong> of {specialistTitle} time.
-                          </p>
+                    <div className="flex items-center justify-between mb-3">
+                      <div>
+                        <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
+                          Pipeline Opportunity Funnel (USD)
+                        </div>
+                        <div className="text-xs opacity-80 mt-0.5">
+                          Capital flow across Inbound, Qualifying, and Qualified stages
                         </div>
                       </div>
+                      <span className={`text-xs font-bold tabular-nums ${theme.accentText}`}>
+                        {fmtMoney(analytics?.qualified_pipeline_value_usd || 0)}
+                      </span>
                     </div>
+                    <div className="h-52" style={{ filter: `drop-shadow(0 10px 16px ${theme.accentHex}2a)` }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={valueByStageData}>
+                          <defs>
+                            <linearGradient id="area3dGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor={theme.accentHex} stopOpacity={0.58} />
+                              <stop offset="65%" stopColor={theme.accentHex} stopOpacity={0.2} />
+                              <stop offset="100%" stopColor={theme.accentHex} stopOpacity={0.02} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.14} />
+                          <XAxis dataKey="stage" tick={{ fontSize: 11 }} />
+                          <YAxis tickFormatter={(v) => `$${Math.round(v / 1000)}k`} tick={{ fontSize: 11 }} />
+                          <Tooltip formatter={(v) => fmtMoney(v)} />
+                          <Area
+                            type="monotone"
+                            dataKey="value"
+                            stroke={theme.accentHex}
+                            fill="url(#area3dGrad)"
+                            strokeWidth={3}
+                            dot={{ r: 4.5, fill: theme.accentHex, stroke: "#ffffff", strokeWidth: 1.5 }}
+                            activeDot={{ r: 6.5, fill: theme.accentHex, stroke: "#ffffff", strokeWidth: 2 }}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
 
-                    <div className="mt-4 pt-4 border-t border-inherit grid grid-cols-2 gap-3 text-xs">
-                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
-                        <span className={`block text-[11px] ${theme.mutedText}`}>Ready-to-Book</span>
-                        <span className="font-semibold text-sm tabular-nums">{fmtMoney(readyToBookValue)}</span>
-                      </div>
-                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
-                        <span className={`block text-[11px] ${theme.mutedText}`}>Human Review</span>
-                        <span className="font-semibold text-sm">
-                          {humanReviewCount === 0
-                            ? "All clear"
-                            : `${humanReviewCount} ${humanReviewCount === 1 ? "inquiry" : "inquiries"}`}
-                        </span>
-                      </div>
+                  <div className={`lg:col-span-4 p-4 sm:p-5 border rounded-2xl flex flex-col justify-between ${theme.cardBg}`} style={card3D}>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
+                        Recent Activity
+                      </span>
+                      <span className={`text-[10px] font-semibold ${theme.accentText}`}>Click to open</span>
                     </div>
-                  </motion.div>
+                    <div className="space-y-2 flex-1">
+                      {filteredLeads.slice(0, 4).map((lead) => {
+                        const { cleanName } = parseReferral(lead.full_name);
+                        return (
+                          <button
+                            key={lead.id}
+                            onClick={() => openLeadDrawer(lead.id)}
+                            className={`w-full text-left p-2.5 border rounded-xl flex items-center justify-between gap-2 cursor-pointer transition-transform hover:-translate-y-0.5 ${theme.softBg}`}
+                            style={inset3D}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold truncate">{cleanName}</div>
+                              <div className={`text-[10px] truncate ${theme.mutedText}`}>
+                                {lead.extracted_data?.service_interest || "Inquiry in progress"}
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className={`text-xs font-bold tabular-nums ${theme.accentText}`}>
+                                {fmtMoney(lead.extracted_data?.budget_usd)}
+                              </div>
+                              <div className="text-[9px] uppercase tracking-wider opacity-70">
+                                {lead.qualification_status}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
 
-                {/* BENTO ROW 3: CLIENT PIPELINE KANBAN */}
-                <div className={`p-5 sm:p-6 border rounded-2xl space-y-4 ${theme.cardBg}`} style={card3D}>
+                {/* BENTO ROW 4: CLIENT PIPELINE KANBAN */}
+                <div className={`p-5 border rounded-2xl space-y-4 ${theme.cardBg}`} style={card3D}>
                   <div className="flex flex-wrap justify-between items-center gap-3">
                     <div>
                       <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
@@ -1374,91 +1510,63 @@ const filteredLeads = leads.filter((l) => {
                   </div>
                 </div>
 
-                {/* BENTO ROW 4: COMMERCIAL RULES + VIP MEMBER INVITATIONS */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                  <div className={`lg:col-span-5 p-5 sm:p-6 border rounded-2xl flex flex-col justify-between ${theme.cardBg}`} style={card3D}>
-                    <div className={`text-[10px] uppercase tracking-[0.16em] font-bold mb-4 ${theme.mutedText}`}>
-                      Active Commercial Rules
+                {/* BENTO ROW 5: VIP MEMBER INVITATIONS */}
+                <div className={`p-5 border rounded-2xl space-y-4 ${theme.cardBg}`} style={card3D}>
+                  <div className="flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                      <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
+                        VIP Member Invitations
+                      </div>
+                      <p className={`text-xs mt-0.5 ${theme.mutedText}`}>
+                        Generate trackable referral codes for existing premium clients.
+                      </p>
                     </div>
-                    <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
-                        <span className={`block ${theme.mutedText}`}>Minimum {activePreset?.budget_label || "Budget"}</span>
-                        <span className="font-semibold text-sm">{fmtMoney(activePreset?.min_budget_usd)}</span>
-                      </div>
-                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
-                        <span className={`block ${theme.mutedText}`}>Consultation Retainer</span>
-                        <span className="font-semibold text-sm">
-                          {activePreset?.consultation_fee_usd > 0 ? fmtMoney(activePreset.consultation_fee_usd) : "Waived"}
-                        </span>
-                      </div>
-                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
-                        <span className={`block ${theme.mutedText}`}>Decision Authority</span>
-                        <span className="font-semibold text-sm">Required</span>
-                      </div>
-                      <div className={`p-3 border rounded-xl ${theme.softBg}`} style={inset3D}>
-                        <span className={`block ${theme.mutedText}`}>Assigned Specialist</span>
-                        <span className="font-semibold text-sm">{specialistTitle}</span>
-                      </div>
-                    </div>
+                    <form onSubmit={generateInvite} className="flex flex-wrap items-center gap-2">
+                      <input
+                        value={newReferrer}
+                        onChange={(e) => setNewReferrer(e.target.value)}
+                        placeholder="VIP Client Name (e.g. Claire Vance)"
+                        className={`text-xs px-3 py-2 border rounded-xl outline-none w-52 ${theme.softBg}`}
+                        style={inset3D}
+                      />
+                      <button
+                        type="submit"
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer ${theme.accentBg}`}
+                        style={btn3D}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Generate Invite
+                      </button>
+                    </form>
                   </div>
 
-                  <div className={`lg:col-span-7 p-5 sm:p-6 border rounded-2xl space-y-4 ${theme.cardBg}`} style={card3D}>
-                    <div className="flex flex-wrap justify-between items-center gap-3">
-                      <div>
-                        <div className={`text-[10px] uppercase tracking-[0.16em] font-bold ${theme.mutedText}`}>
-                          VIP Member Invitations
-                        </div>
-                        <p className={`text-xs mt-0.5 ${theme.mutedText}`}>
-                          Generate trackable referral codes for existing premium clients.
-                        </p>
-                      </div>
-                      <form onSubmit={generateInvite} className="flex flex-wrap items-center gap-2">
-                        <input
-                          value={newReferrer}
-                          onChange={(e) => setNewReferrer(e.target.value)}
-                          placeholder="VIP Client Name (e.g. Claire Vance)"
-                          className={`text-xs px-3 py-2 border rounded-xl outline-none w-52 ${theme.softBg}`}
-                          style={inset3D}
-                        />
-                        <button
-                          type="submit"
-                          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer ${theme.accentBg}`}
-                          style={btn3D}
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          Generate Invite
-                        </button>
-                      </form>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {invites.map((inv) => (
-                        <div
-                          key={inv.id}
-                          className={`p-3 border rounded-xl flex items-center justify-between gap-2 ${theme.softBg}`}
-                          style={inset3D}
-                        >
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold font-mono-code tracking-wider">
-                              {inv.code}
-                            </div>
-                            <div className={`text-[11px] truncate ${theme.mutedText}`}>
-                              Referred by {inv.referrer_name} · {inv.uses_count} {inv.uses_count === 1 ? "use" : "uses"}
-                            </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {invites.map((inv) => (
+                      <div
+                        key={inv.id}
+                        className={`p-3 border rounded-xl flex items-center justify-between gap-2 ${theme.softBg}`}
+                        style={inset3D}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold font-mono-code tracking-wider">
+                            {inv.code}
                           </div>
-                          <button
-                            onClick={() => {
-                              navigator.clipboard?.writeText(inv.code);
-                              notify(`Copied ${inv.code}`);
-                            }}
-                            className={`p-1.5 border rounded-lg cursor-pointer shrink-0 ${theme.cardBg}`}
-                            title="Copy code"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
+                          <div className={`text-[11px] truncate ${theme.mutedText}`}>
+                            Referred by {inv.referrer_name} · {inv.uses_count} {inv.uses_count === 1 ? "use" : "uses"}
+                          </div>
                         </div>
-                      ))}
-                    </div>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard?.writeText(inv.code);
+                            notify(`Copied ${inv.code}`);
+                          }}
+                          className={`p-1.5 border rounded-lg cursor-pointer shrink-0 ${theme.cardBg}`}
+                          title="Copy code"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </motion.section>
