@@ -1242,20 +1242,8 @@ const kpiMiniBars = [
                         </AreaChart>
                       </ResponsiveContainer>
                     </div>
-                    <div className="flex items-end justify-between pt-1">
-                      <div className="flex items-end gap-1 h-5">
-                        {kpiMiniBars.map((b, i) => (
-                          <span
-                            key={i}
-                            className="w-1.5 rounded-t-sm"
-                            style={{
-                              height: `${Math.min(100, Math.max(30, b.v * 14))}%`,
-                              backgroundColor: theme.accentHex,
-                              opacity: i === kpiMiniBars.length - 1 ? 1 : 0.42,
-                            }}
-                          />
-                        ))}
-                      </div>
+                    <div className="flex items-center justify-between pt-1">
+                    <span className="text-[11px] opacity-65">All channels</span>
                       <div className={`${theme.displayFont} text-2xl font-bold tabular-nums`}>
                         <AnimatedNumber value={totalInquiries} />
                       </div>
