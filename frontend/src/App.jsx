@@ -610,11 +610,11 @@ export default function App() {
     { name: "Filtered", count: st.closed_not_a_fit || 0 },
   ];
 
-  const pieData = [
+ const pieData = [
     { name: "Qualified", value: st.consultation_pending || 0, color: theme.accentHex },
-    { name: "Qualifying", value: st.in_qualification || 0, color: "#f59e0b" },
-    { name: "Review", value: st.human_review || 0, color: "#3b82f6" },
-    { name: "Filtered", value: st.closed_not_a_fit || 0, color: "#f43f5e" },
+    { name: "Qualifying", value: st.in_qualification || 0, color: `${theme.accentHex}b3` },
+    { name: "Review", value: st.human_review || 0, color: `${theme.accentHex}73` },
+    { name: "Filtered", value: st.closed_not_a_fit || 0, color: `${theme.accentHex}38` },
   ].filter((d) => d.value > 0);
 
   // Rich 12-month multi-curve trajectory anchored to live backend numbers on the final point
@@ -1335,7 +1335,7 @@ const kpiMiniBars = [
                           Qualified
                         </span>
                         <span className="inline-flex items-center gap-1.5 opacity-75">
-                          <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: theme.accentHex, opacity: 0.45 }} />
                           Inbound
                         </span>
                       </div>
